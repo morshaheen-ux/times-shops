@@ -20,6 +20,7 @@
   .emp-grid, .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 8px; }
   .emp, .shop { padding: 12px 8px; border: 1px solid #ccc; border-radius: 10px; background: #fff; cursor: pointer; text-align: center; font-size: 14px; }
   .emp.sel, .shop.sel { background: #111; color: #fff; border-color: #111; font-weight: 600; }
+  .shopbanner { background: #111; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: 16px; font-weight: 600; margin-bottom: 6px; }
   .actions { display: flex; gap: 10px; margin: 14px 0 12px; }
   .btn { flex: 1; padding: 16px; border-radius: 10px; border: 2px solid #ccc; background: #fff; cursor: pointer; font-size: 17px; font-weight: 600; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -31,6 +32,9 @@
   .small { font-size: 13px; color: #555; }
   .mini { padding: 7px 13px; border-radius: 8px; border: 1px solid #bbb; background: #fff; cursor: pointer; font-size: 13px; }
   .mini.primary { background: #111; color: #fff; border-color: #111; }
+  .shoptabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .shoptab { padding: 9px 16px; border-radius: 20px; border: 1px solid #bbb; background: #fff; cursor: pointer; font-size: 14px; }
+  .shoptab.active { background: #111; color: #fff; border-color: #111; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th { text-align: left; color: #888; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #ddd; white-space: nowrap; }
   td { padding: 6px 8px; border-bottom: 1px solid #eee; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -50,12 +54,15 @@
   input.pin { padding: 8px; border: 1px solid #bbb; border-radius: 8px; font-size: 14px; width: 120px; }
   .shopcard { border: 1px solid #e2e2e2; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
   .shopcard b { font-size: 15px; }
+  .link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: #f3f4f6; padding: 6px 8px; border-radius: 6px; word-break: break-all; flex: 1; min-width: 200px; }
+  .linkrow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .linkrow b { width: 100px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Staff Time Clock</h1>
+    <h1 id="appTitle">Staff Time Clock</h1>
     <span class="small" id="syncBadge"></span>
   </header>
 
@@ -67,9 +74,11 @@
   <!-- EMPLOYEE VIEW -->
   <div id="viewEmp">
     <div class="msg" id="shopInfo"></div>
-    <div class="lbl">1 · Choose your shop</div>
-    <div class="shop-grid" id="shopGrid"></div>
-    <div class="lbl">2 · Choose your code</div>
+    <div id="shopPick">
+      <div class="lbl">1 · Choose your shop</div>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+    <div class="lbl" id="codeLbl">2 · Choose your code</div>
     <div class="emp-grid" id="empGrid"></div>
     <div class="actions">
       <button class="btn in" id="btnIn" onclick="punch('in')" disabled>Time In</button>
@@ -82,7 +91,8 @@
   <!-- ADMIN VIEW -->
   <div id="viewAdm" style="display:none">
     <div class="sec" id="pinGate">
-      <h4>Admin access</h4>
+      <h4 id="pinGateTitle">Admin access</h4>
+      <div class="small" style="margin-bottom:10px" id="pinGateHint">Enter the master PIN (all shops) or your shop's admin PIN.</div>
       <div class="row">
         <input class="pin" type="password" id="pinInput" placeholder="Admin PIN" onkeydown="if(event.key==='Enter')checkPin()">
         <button class="mini primary" onclick="checkPin()">Unlock</button>
@@ -91,34 +101,36 @@
     </div>
 
     <div id="admContent" style="display:none">
+      <div class="shoptabs" id="admShopTabs"></div>
+
       <div class="sec">
-        <h4>Shops, geofences &amp; employees</h4>
-        <div class="small" style="margin-bottom:10px">Set each shop's location by pasting coordinates (in Google Maps, right-click the shop and click the numbers to copy them), or stand inside the shop and press "Set to my GPS". Radius in meters.</div>
+        <h4 id="shopSecTitle">Shop, geofence &amp; employees</h4>
+        <div class="small" style="margin-bottom:10px">Set the shop location by pasting coordinates (in Google Maps, right-click the shop and click the numbers to copy them), or stand inside the shop and press "Set to my GPS". Radius in meters. Employee codes belong to one shop only — the same code in two shops counts as two separate people.</div>
         <div id="shopCards"></div>
         <div class="msg" id="admMsg"></div>
       </div>
 
       <div class="sec">
-        <h4>Admin PIN</h4>
-        <div class="row">
-          <input class="pin" type="password" id="pinCur" placeholder="Current PIN">
-          <input class="pin" type="password" id="pinNew" placeholder="New PIN">
-          <input class="pin" type="password" id="pinNew2" placeholder="Repeat new PIN">
-          <button class="mini primary" onclick="changePin()">Change PIN</button>
-        </div>
+        <h4>Shop links</h4>
+        <div class="small" style="margin-bottom:10px">Give each shop its own link. Employees who open it only see that shop — no shop picker. Save it to the phone's home screen.</div>
+        <div id="shopLinks"></div>
+        <div class="msg" id="linkMsg"></div>
+      </div>
+
+      <div class="sec">
+        <div id="pinBox"></div>
         <div class="msg" id="pinChgMsg"></div>
       </div>
 
       <div class="sec">
         <h4>Registered devices</h4>
-        <div class="small" style="margin-bottom:10px">Each employee code is locked to the phone that made its first punch. Reset to let the employee register a new phone (their next punch registers it).</div>
+        <div class="small" style="margin-bottom:10px">Each employee code is locked, per shop, to the phone that made its first punch there. Reset to let the employee register a new phone (their next punch registers it).</div>
         <div class="scroll"><table id="devTable"></table></div>
         <div class="msg" id="devMsg"></div>
       </div>
 
       <div class="sec">
         <h4>Team status today</h4>
-        <div class="row" style="margin-bottom:8px" id="teamShopFilter"></div>
         <div class="scroll"><table id="teamTable"></table></div>
       </div>
 
@@ -127,7 +139,7 @@
         <div class="row" style="margin-bottom:10px">
           <button class="mini" id="fltToday" onclick="setFilter('today')">Today</button>
           <button class="mini" id="fltAll" onclick="setFilter('all')">All records</button>
-          <button class="mini primary" onclick="exportCSV()">Export CSV</button>
+          <button class="mini primary" id="btnCsv" onclick="exportCSV()">Export CSV</button>
         </div>
         <div class="scroll"><table id="logTable"></table></div>
       </div>
@@ -148,7 +160,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <script>
 /* ================= CONFIG ================= */
-const ADMIN_PIN = "1234"; // default PIN, only used until you set a new one in Admin Center → Admin PIN
+const ADMIN_PIN = "1234"; // default MASTER PIN, only used until you set a new one in Admin Center → Admin PINs
 const SHOP_NAMES = ["Wien", "Spandau", "Sonnenallee", "Bremen"];
 const firebaseConfig = {
   apiKey: "AIzaSyArumq8TusHJNDwsG5TTFASHq2tOYcrwg8",
@@ -161,10 +173,24 @@ const firebaseConfig = {
 };
 /* ========================================== */
 
-// Employee codes are managed per shop in the Admin Center (stored under employees/{shop}/{code})
+// Data layout in Firebase:
+//   employees/{shop}/{code} = true
+//   devices/{shop}/{code}   = {id, name, ts}      (device lock is per shop)
+//   punches/{pushId}        = {emp, shop, type, ts, ...}
+//   config/pinHash          = master PIN hash (all shops)
+//   config/shopPins/{shop}  = shop admin PIN hash (that shop only)
+
+// Shop link: index.html?shop=Wien locks this page to one shop
+const LOCK_SHOP = (() => {
+  const q = (new URLSearchParams(location.search).get('shop') || '').trim().toLowerCase();
+  return SHOP_NAMES.find(s => s.toLowerCase() === q) || null;
+})();
+const BAD_SHOP_LINK = !!new URLSearchParams(location.search).get('shop') && !LOCK_SHOP;
+
 const LKEY = "tc_local_v2";
 let db = null, cloud = false;
-let punches = [], shops = {}, emps = {}, devices = {}, pinHash = null, radius = 150;
+let punches = [], shops = {}, emps = {}, devices = {}, pinHash = null, shopPins = {};
+let empsLoaded = false, devsLoaded = false, migrating = false;
 // Unique ID for this phone/browser, kept in localStorage
 const DEVICE_ID = (() => {
   let id = localStorage.getItem('tc_device_id');
@@ -184,7 +210,19 @@ async function sha256(t){
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tc-salt:'+t));
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
-let selShop = null, selected = null, filter = "today", busy = false, admOK = false, teamShop = "All";
+let selShop = LOCK_SHOP, selected = null, filter = "today", busy = false;
+let admOK = false, admScope = null;   // admScope: "All" (master) or a shop name (shop admin)
+let admShop = "All";                  // shop tab currently shown in admin
+
+if (LOCK_SHOP) {
+  document.title = `Time Clock — ${LOCK_SHOP}`;
+  appTitle.textContent = `Staff Time Clock · ${LOCK_SHOP}`;
+  shopPick.style.display = 'none';
+  codeLbl.textContent = 'Choose your code';
+  empMsg.textContent = 'Select your employee code to enable the clock.';
+  pinGateTitle.textContent = `Admin access — ${LOCK_SHOP}`;
+  pinGateHint.textContent = `Enter the ${LOCK_SHOP} admin PIN or the master PIN.`;
+}
 
 try {
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
@@ -198,9 +236,10 @@ try {
       syncBadge.style.color = s.val() ? "#1e7e34" : "#9a7b0a";
     });
     db.ref('shops').on('value', s => { shops = s.val() || {}; renderAll(); }, onErr);
-    db.ref('employees').on('value', s => { emps = s.val() || {}; renderAll(); }, onErr);
-    db.ref('devices').on('value', s => { devices = s.val() || {}; renderAll(); }, onErr);
+    db.ref('employees').on('value', s => { emps = s.val() || {}; empsLoaded = true; migrateDevices(); renderAll(); }, onErr);
+    db.ref('devices').on('value', s => { devices = s.val() || {}; devsLoaded = true; migrateDevices(); renderAll(); }, onErr);
     db.ref('config/pinHash').on('value', s => { pinHash = s.val(); }, onErr);
+    db.ref('config/shopPins').on('value', s => { shopPins = s.val() || {}; refreshPinStatus(); }, onErr);
     db.ref('punches').orderByChild('ts').on('value', s => {
       const arr = []; s.forEach(c => { arr.push(c.val()); }); punches = arr; renderAll();
     }, onErr);
@@ -222,9 +261,39 @@ if (cloud) {
 if (!cloud) {
   syncBadge.textContent = "Local mode (no cloud config)";
   const d = JSON.parse(localStorage.getItem(LKEY) || "{}");
-  punches = d.punches || []; shops = d.shops || {}; emps = d.emps || {}; devices = d.devices || {}; pinHash = d.pinHash || null;
+  punches = d.punches || []; shops = d.shops || {}; emps = d.emps || {}; devices = d.devices || {};
+  pinHash = d.pinHash || null; shopPins = d.shopPins || {};
+  empsLoaded = devsLoaded = true; migrateDevices();
 }
-function persistLocal(){ if(!cloud) localStorage.setItem(LKEY, JSON.stringify({punches, shops, emps, devices, pinHash})); }
+function persistLocal(){ if(!cloud) localStorage.setItem(LKEY, JSON.stringify({punches, shops, emps, devices, pinHash, shopPins})); }
+
+/* Old format stored devices/{code} = {id,...}. Move each one to devices/{shop}/{code}
+   for every shop that has that code, then remove the old entry. Runs once, automatically. */
+function migrateDevices(){
+  if(migrating || !empsLoaded || !devsLoaded) return;
+  const old = Object.entries(devices).filter(([k,v]) => !SHOP_NAMES.includes(k) && v && typeof v.id === 'string');
+  if(!old.length) return;
+  const upd = {};
+  old.forEach(([code, rec]) => {
+    const targets = SHOP_NAMES.filter(s => emps[s] && emps[s][code]);
+    if(!targets.length) return; // code not in any shop: leave it untouched
+    targets.forEach(s => { if(!(devices[s] && devices[s][code])) upd[`devices/${s}/${code}`] = rec; });
+    upd[`devices/${code}`] = null;
+  });
+  if(!Object.keys(upd).length) return;
+  if(cloud){
+    migrating = true;
+    db.ref().update(upd).catch(e => console.warn("Device migration failed", e)).finally(() => { migrating = false; });
+  } else {
+    Object.entries(upd).forEach(([path, val]) => {
+      const [, a, b] = path.split('/');
+      if(val === null) delete devices[a];
+      else { devices[a] = devices[a] || {}; devices[a][b] = val; }
+    });
+    persistLocal();
+  }
+}
+function devOf(shop, code){ return (devices[shop] || {})[code]; }
 
 function showTab(t){
   viewEmp.style.display = t==='emp'?'block':'none';
@@ -233,12 +302,122 @@ function showTab(t){
   tabAdm.classList.toggle('active', t==='adm');
   if(t==='adm' && admOK) renderAdmin();
 }
-async function pinMatches(v){ return pinHash ? (await sha256(v)) === pinHash : v === ADMIN_PIN; }
+
+/* ---------- PINs ---------- */
+async function isMasterPin(v){ return pinHash ? (await sha256(v)) === pinHash : v === ADMIN_PIN; }
+async function pinScope(v){
+  if(await isMasterPin(v)) return "All";
+  const h = await sha256(v);
+  const s = SHOP_NAMES.find(n => shopPins[n] === h);
+  if(s && (!LOCK_SHOP || s === LOCK_SHOP)) return s;
+  return null;
+}
 async function checkPin(){
-  if(await pinMatches(pinInput.value)){ pinInput.value=''; admOK = true; pinGate.style.display='none'; admContent.style.display='block'; renderAdmin(); }
-  else { pinMsg.className = "msg err"; pinMsg.textContent = "Wrong PIN."; }
+  const scope = await pinScope(pinInput.value);
+  if(!scope){ pinMsg.className = "msg err"; pinMsg.textContent = "Wrong PIN."; return; }
+  pinInput.value = ''; pinMsg.textContent = '';
+  admOK = true; admScope = scope;
+  admShop = scope === "All" ? (LOCK_SHOP || "All") : scope;
+  pinGate.style.display='none'; admContent.style.display='block';
+  renderPinBox(); renderAdmin();
+}
+function logout(){
+  admOK = false; admScope = null; admShop = "All";
+  admContent.style.display='none'; pinGate.style.display='block';
+  pinChgMsg.textContent = '';
+}
+// returns a description of who already uses this PIN, or null
+async function pinTaken(plain, exceptShop, exceptMaster){
+  const h = await sha256(plain);
+  if(!exceptMaster && (pinHash ? h === pinHash : plain === ADMIN_PIN)) return "the master PIN";
+  const s = SHOP_NAMES.find(n => n !== exceptShop && shopPins[n] === h);
+  return s ? `the ${s} PIN` : null;
+}
+function validPin(v){ return /^\S{4,20}$/.test(v); }
+
+function renderPinBox(){
+  if(!admOK) return;
+  if(admScope === "All"){
+    pinBox.innerHTML = `
+      <h4>Master PIN <span class="small" style="font-weight:400">— opens all shops</span></h4>
+      <div class="row" style="margin-bottom:16px">
+        <input class="pin" type="password" id="pinCur" placeholder="Current PIN">
+        <input class="pin" type="password" id="pinNew" placeholder="New PIN">
+        <input class="pin" type="password" id="pinNew2" placeholder="Repeat new PIN">
+        <button class="mini primary" onclick="changePin()">Change PIN</button>
+      </div>
+      <h4>Shop admin PINs <span class="small" style="font-weight:400">— each opens only its own shop</span></h4>
+      ${SHOP_NAMES.map(n => `
+        <div class="row" style="margin-bottom:8px">
+          <b style="width:110px">${n}</b>
+          <span id="pinst_${n}"></span>
+          <input class="pin" type="password" id="spin_${n}" placeholder="New ${n} PIN" onkeydown="if(event.key==='Enter')setShopPin('${n}')">
+          <button class="mini primary" onclick="setShopPin('${n}')">Set</button>
+          <button class="mini" id="pinrm_${n}" onclick="removeShopPin('${n}')">Remove</button>
+        </div>`).join('')}`;
+  } else {
+    pinBox.innerHTML = `
+      <h4>${admScope} admin PIN</h4>
+      <div class="row">
+        <input class="pin" type="password" id="pinCur" placeholder="Current PIN">
+        <input class="pin" type="password" id="pinNew" placeholder="New PIN">
+        <input class="pin" type="password" id="pinNew2" placeholder="Repeat new PIN">
+        <button class="mini primary" onclick="changePin()">Change PIN</button>
+      </div>`;
+  }
+  refreshPinStatus();
+}
+function refreshPinStatus(){
+  SHOP_NAMES.forEach(n => {
+    const st = document.getElementById('pinst_'+n), rm = document.getElementById('pinrm_'+n);
+    if(st) st.innerHTML = shopPins[n] ? '<span class="chip in">PIN set</span>' : '<span class="chip no">No PIN</span>';
+    if(rm) rm.style.display = shopPins[n] ? '' : 'none';
+  });
+}
+async function changePin(){
+  const m = pinChgMsg;
+  const master = admScope === "All";
+  const curOK = master ? await isMasterPin(pinCur.value) : (await sha256(pinCur.value)) === shopPins[admScope];
+  if(!curOK){ m.className="msg err"; m.textContent="Current PIN is wrong."; return; }
+  if(!validPin(pinNew.value)){ m.className="msg err"; m.textContent="New PIN must be 4–20 characters, no spaces."; return; }
+  if(pinNew.value !== pinNew2.value){ m.className="msg err"; m.textContent="New PINs don't match."; return; }
+  const taken = await pinTaken(pinNew.value, master ? null : admScope, master);
+  if(taken){ m.className="msg err"; m.textContent=`That PIN is already used as ${taken}. Choose a different one.`; return; }
+  try {
+    const h = await sha256(pinNew.value);
+    if(master){ if(cloud) await db.ref('config/pinHash').set(h); pinHash = h; }
+    else { if(cloud) await db.ref('config/shopPins/'+admScope).set(h); shopPins[admScope] = h; }
+    persistLocal();
+    pinCur.value = pinNew.value = pinNew2.value = '';
+    m.className="msg ok"; m.textContent="PIN changed. Use the new PIN from now on, on every device.";
+  } catch(e){ m.className="msg err"; m.textContent = "Save failed: " + (e.code||e.message); }
+}
+async function setShopPin(shop){
+  if(admScope !== "All") return;
+  const m = pinChgMsg, inp = document.getElementById('spin_'+shop);
+  if(!validPin(inp.value)){ m.className="msg err"; m.textContent=`${shop} PIN must be 4–20 characters, no spaces.`; return; }
+  const taken = await pinTaken(inp.value, shop, false);
+  if(taken){ m.className="msg err"; m.textContent=`That PIN is already used as ${taken}. Choose a different one.`; return; }
+  try {
+    const h = await sha256(inp.value);
+    if(cloud) await db.ref('config/shopPins/'+shop).set(h);
+    shopPins[shop] = h; persistLocal(); inp.value = '';
+    m.className="msg ok"; m.textContent=`${shop} admin PIN saved. Give it to the ${shop} manager.`;
+    refreshPinStatus();
+  } catch(e){ m.className="msg err"; m.textContent = "Save failed: " + (e.code||e.message); }
+}
+async function removeShopPin(shop){
+  if(admScope !== "All") return;
+  if(!confirm(`Remove the ${shop} admin PIN? The ${shop} manager will no longer be able to log in.`)) return;
+  try {
+    if(cloud) await db.ref('config/shopPins/'+shop).remove();
+    delete shopPins[shop]; persistLocal();
+    pinChgMsg.className="msg ok"; pinChgMsg.textContent=`${shop} admin PIN removed.`;
+    refreshPinStatus();
+  } catch(e){ pinChgMsg.className="msg err"; pinChgMsg.textContent = "Remove failed: " + (e.code||e.message); }
 }
 
+/* ---------- EMPLOYEE CLOCK ---------- */
 function renderAll(){ renderEmpGrid(); if(admOK) renderAdmin(); }
 
 function renderEmpGrid(){
@@ -255,12 +434,15 @@ function renderEmpGrid(){
   btnIn.disabled = !ready || busy;
   btnOut.disabled = !ready || busy;
   const set = shops[selShop];
-  shopInfo.textContent = !selShop ? "Step 1: choose your shop."
+  shopInfo.className = "msg" + (BAD_SHOP_LINK ? " err" : "");
+  shopInfo.textContent = BAD_SHOP_LINK && !selShop ? "This shop link is not valid — choose your shop below or ask admin for the right link."
+    : !selShop ? "Step 1: choose your shop."
     : set ? `${selShop} geofence active · radius ${set.radius || 150} m`
     : `${selShop} location not configured yet — ask admin.`;
 }
 
 function pickShop(s){
+  if(LOCK_SHOP) return;
   selShop = s; selected = null;
   empMsg.className = "msg";
   empMsg.textContent = `${s} selected — now choose your employee code.`;
@@ -270,10 +452,10 @@ function pick(e){
   selected = e;
   const last = punches.filter(p=>p.emp===e && p.shop===selShop).pop();
   empMsg.className = "msg";
-  const dv = devices[e];
+  const dv = devOf(selShop, e);
   if(dv && dv.id !== DEVICE_ID){
     empMsg.className = "msg err";
-    empMsg.textContent = `${e} is registered to another device (${dv.name||'unknown'}). Only that device can clock in/out — ask admin to reset.`;
+    empMsg.textContent = `${e} @ ${selShop} is registered to another device (${dv.name||'unknown'}). Only that device can clock in/out — ask admin to reset.`;
   } else {
     empMsg.textContent = (last ? `${e} @ ${selShop} — last: ${last.type==='in'?'Time In':'Time Out'} at ${fmtT(last.ts)}` : `${e} @ ${selShop} selected.`)
       + (dv ? '' : ' · Your first punch will register this device to your code.');
@@ -300,9 +482,9 @@ async function punch(type){
   if(!selShop || !selected || busy) return;
   const sh = shops[selShop];
   if(!sh){ empMsg.className="msg err"; empMsg.textContent = "Shop location not set — ask admin."; return; }
-  const dv0 = devices[selected];
+  const dv0 = devOf(selShop, selected);
   if(dv0 && dv0.id !== DEVICE_ID){
-    empMsg.className="msg err"; empMsg.textContent = `${selected} is registered to another device (${dv0.name||'unknown'}). Ask admin to reset the device.`; return; }
+    empMsg.className="msg err"; empMsg.textContent = `${selected} @ ${selShop} is registered to another device (${dv0.name||'unknown'}). Ask admin to reset the device.`; return; }
   busy = true; renderEmpGrid();
   empMsg.className = "msg"; empMsg.textContent = "Getting GPS fix…";
   let pos; try { pos = await getGPS(); } catch(e){
@@ -316,17 +498,17 @@ async function punch(type){
   if(last && last.type === type){
     busy=false; renderEmpGrid(); empMsg.className="msg err";
     empMsg.textContent = `Already clocked ${type}. Use the other button.`; return; }
-  // Register this device to the employee on first punch (or confirm it is the registered one)
+  // Register this device to the employee code for THIS shop on first punch (or confirm it is the registered one)
   const devRec = {id:DEVICE_ID, name:deviceName(), ts:Date.now()};
   if(cloud){
     try {
-      const res = await db.ref('devices/'+selected).transaction(cur => cur === null ? devRec : undefined);
+      const res = await db.ref('devices/'+selShop+'/'+selected).transaction(cur => cur === null ? devRec : undefined);
       const owner = res.snapshot.val();
       if(!owner || owner.id !== DEVICE_ID){
         busy=false; renderEmpGrid(); empMsg.className="msg err";
-        empMsg.textContent = `${selected} is registered to another device${owner&&owner.name?' ('+owner.name+')':''}. Ask admin to reset the device.`; return; }
+        empMsg.textContent = `${selected} @ ${selShop} is registered to another device${owner&&owner.name?' ('+owner.name+')':''}. Ask admin to reset the device.`; return; }
     } catch(e){ busy=false; renderEmpGrid(); empMsg.className="msg err"; empMsg.textContent = "Device check failed: " + (e.code||e.message); return; }
-  } else if(!devices[selected]) { devices[selected] = devRec; }
+  } else if(!devOf(selShop, selected)) { devices[selShop] = devices[selShop] || {}; devices[selShop][selected] = devRec; }
   const rec = {emp:selected, shop:selShop, type, ts:Date.now(), lat:+pos.lat.toFixed(6), lng:+pos.lng.toFixed(6), acc:pos.acc, dist:d, device:DEVICE_ID};
   if(cloud){
     try { await db.ref('punches').push(rec); }
@@ -345,33 +527,30 @@ function showOverlay(rec){
 }
 
 function shopEmps(s){ return Object.keys(emps[s] || {}).sort(); }
-function allEmps(){
-  const set = new Set();
-  SHOP_NAMES.forEach(s => shopEmps(s).forEach(e => set.add(e)));
-  punches.forEach(p => set.add(p.emp));
-  return [...set].sort();
+// Every (shop, code) pair — current codes plus removed codes that still have punches
+function empRows(scope){
+  const list = scope === "All" ? SHOP_NAMES : [scope];
+  const rows = [];
+  list.forEach(s => {
+    const set = new Set(shopEmps(s));
+    punches.forEach(p => { if(p.shop === s) set.add(p.emp); });
+    [...set].sort().forEach(e => rows.push({shop:s, emp:e}));
+  });
+  return rows;
 }
 
 /* ---------- ADMIN ---------- */
-async function changePin(){
-  const m = pinChgMsg;
-  if(!(await pinMatches(pinCur.value))){ m.className="msg err"; m.textContent="Current PIN is wrong."; return; }
-  if(!/^\S{4,20}$/.test(pinNew.value)){ m.className="msg err"; m.textContent="New PIN must be 4–20 characters, no spaces."; return; }
-  if(pinNew.value !== pinNew2.value){ m.className="msg err"; m.textContent="New PINs don't match."; return; }
-  try {
-    const h = await sha256(pinNew.value);
-    if(cloud) await db.ref('config/pinHash').set(h);
-    pinHash = h; persistLocal();
-    pinCur.value = pinNew.value = pinNew2.value = '';
-    m.className="msg ok"; m.textContent="PIN changed. Use the new PIN from now on, on every device.";
-  } catch(e){ m.className="msg err"; m.textContent = "Save failed: " + (e.code||e.message); }
+function setAdmShop(s){
+  if(admScope !== "All") return;
+  admShop = s; admMsg.textContent = ''; devMsg.textContent = '';
+  renderAdmin();
 }
-async function resetDevice(emp){
-  if(!confirm(`Reset device for ${emp}? Their next punch will register a new phone.`)) return;
+async function resetDevice(shop, emp){
+  if(!confirm(`Reset device for ${emp} @ ${shop}? Their next punch at ${shop} will register a new phone.`)) return;
   try {
-    if(cloud) await db.ref('devices/'+emp).remove();
-    else { delete devices[emp]; persistLocal(); }
-    devMsg.className="msg ok"; devMsg.textContent = `${emp} device reset.`;
+    if(cloud) await db.ref('devices/'+shop+'/'+emp).remove();
+    else { if(devices[shop]) delete devices[shop][emp]; persistLocal(); }
+    devMsg.className="msg ok"; devMsg.textContent = `${emp} @ ${shop} device reset.`;
     renderAll();
   } catch(e){ devMsg.className="msg err"; devMsg.textContent = "Reset failed: " + (e.code||e.message); }
 }
@@ -385,6 +564,7 @@ async function addEmp(shop){
   try {
     if(cloud) await db.ref('employees/'+shop).update(upd);
     else { emps[shop] = Object.assign(emps[shop]||{}, upd); persistLocal(); }
+    inp.value = '';
     admMsg.className="msg ok"; admMsg.textContent = `Added ${codes.join(', ')} to ${shop}.`;
     renderAll();
   } catch(e){ admMsg.className="msg err"; admMsg.textContent = "Save failed: " + (e.code||e.message); }
@@ -402,7 +582,6 @@ async function setShopGPS(name){
   admMsg.className="msg"; admMsg.textContent = `Getting GPS for ${name}…`;
   try {
     const p = await getGPS();
-    const cur = shops[name] || {};
     const rad = Math.max(10, parseInt(document.getElementById('rad_'+name).value) || 150);
     const s = {lat:+p.lat.toFixed(6), lng:+p.lng.toFixed(6), radius:rad};
     if(cloud) await db.ref('shops/'+name).set(s);
@@ -433,12 +612,19 @@ async function setRadius(name, v){
   if(cloud) await db.ref('shops/'+name).update({radius:v});
   persistLocal(); renderAll();
 }
+function shopLink(s){ return location.href.split(/[?#]/)[0] + '?shop=' + encodeURIComponent(s); }
+function copyLink(s){
+  const url = shopLink(s);
+  const done = () => { linkMsg.className="msg ok"; linkMsg.textContent = `${s} link copied.`; };
+  if(navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url));
+  else prompt('Copy this link:', url);
+}
 
 function fmtT(ts){ return new Date(ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
 function dayKey(ts){ const d=new Date(ts); return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); }
-function hoursToday(emp, shopF){
+function hoursToday(emp, shop){
   const tk = dayKey(Date.now());
-  const ps = punches.filter(p=>p.emp===emp && dayKey(p.ts)===tk && (!shopF || p.shop===shopF));
+  const ps = punches.filter(p=>p.emp===emp && p.shop===shop && dayKey(p.ts)===tk);
   let ms=0;
   for(let i=0;i<ps.length-1;i++) if(ps[i].type==='in'&&ps[i+1].type==='out') ms += ps[i+1].ts-ps[i].ts;
   const h = ms/3600000;
@@ -446,68 +632,86 @@ function hoursToday(emp, shopF){
 }
 
 function renderAdmin(){
-  shopCards.innerHTML = SHOP_NAMES.map(n=>{
-    const s = shops[n];
-    return `<div class="shopcard">
-      <div class="row" style="justify-content:space-between">
-        <div><b>${n}</b><br><span class="small">${s ? `Lat ${s.lat.toFixed(6)}, Lng ${s.lng.toFixed(6)} · <a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank">view on map</a>` : "Location not set"}</span></div>
-        <div class="row">
-          <input class="num" id="rad_${n}" type="number" min="10" step="10" value="${s?s.radius||150:150}" onchange="setRadius('${n}', this.value)">
-          <span class="small">m</span>
-          <button class="mini primary" onclick="setShopGPS('${n}')">Set to my GPS</button>
+  const scopeShops = admShop === "All" ? SHOP_NAMES : [admShop];
+  const allView = admShop === "All";
+
+  // Shop tabs (master) or signed-in label (shop admin)
+  admShopTabs.innerHTML = (admScope === "All"
+    ? ["All", ...SHOP_NAMES].map(s => `<button class="shoptab ${s===admShop?'active':''}" onclick="setAdmShop('${s}')">${s==="All"?"All shops":s}</button>`).join('')
+    : `<span class="shoptab active">${admScope}</span><span class="small">Signed in as ${admScope} admin</span>`)
+    + `<span style="flex:1"></span><button class="mini" onclick="logout()">Log out</button>`;
+
+  shopSecTitle.textContent = allView ? "Shops, geofences & employees" : `${admShop} — geofence & employees`;
+
+  // Don't wipe inputs the admin is typing into
+  if(!shopCards.contains(document.activeElement)){
+    shopCards.innerHTML = scopeShops.map(n=>{
+      const s = shops[n];
+      return `<div class="shopcard">
+        <div class="row" style="justify-content:space-between">
+          <div><b>${n}</b><br><span class="small">${s ? `Lat ${s.lat.toFixed(6)}, Lng ${s.lng.toFixed(6)} · <a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank">view on map</a>` : "Location not set"}</span></div>
+          <div class="row">
+            <input class="num" id="rad_${n}" type="number" min="10" step="10" value="${s?s.radius||150:150}" onchange="setRadius('${n}', this.value)">
+            <span class="small">m</span>
+            <button class="mini primary" onclick="setShopGPS('${n}')">Set to my GPS</button>
+          </div>
         </div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <input class="pin" style="width:240px" id="coord_${n}" placeholder="lat, lng  e.g. 52.520008, 13.404954" value="${s ? s.lat+', '+s.lng : ''}" onkeydown="if(event.key==='Enter')setShopCoords('${n}')">
-        <button class="mini" onclick="setShopCoords('${n}')">Save coordinates</button>
-      </div>
-      <div class="small" style="margin:12px 0 6px">Employee codes (${shopEmps(n).length})</div>
-      <div class="row" style="margin-bottom:8px">${shopEmps(n).map(c =>
-        `<span class="chip shop">${c} <a href="#" style="color:#c0392b;text-decoration:none;margin-left:4px" title="Remove" onclick="removeEmp('${n}','${c}');return false">✕</a></span>`).join('') || '<span class="small" style="color:#999">None yet</span>'}</div>
-      <div class="row">
-        <input class="pin" style="width:220px" id="new_${n}" placeholder="New code(s), e.g. LUAB01, ALMO03" onkeydown="if(event.key==='Enter')addEmp('${n}')">
-        <button class="mini" onclick="addEmp('${n}')">Add</button>
-      </div></div>`;
-  }).join('');
+        <div class="row" style="margin-top:10px">
+          <input class="pin" style="width:240px" id="coord_${n}" placeholder="lat, lng  e.g. 52.520008, 13.404954" value="${s ? s.lat+', '+s.lng : ''}" onkeydown="if(event.key==='Enter')setShopCoords('${n}')">
+          <button class="mini" onclick="setShopCoords('${n}')">Save coordinates</button>
+        </div>
+        <div class="small" style="margin:12px 0 6px">Employee codes (${shopEmps(n).length})</div>
+        <div class="row" style="margin-bottom:8px">${shopEmps(n).map(c =>
+          `<span class="chip shop">${c} <a href="#" style="color:#c0392b;text-decoration:none;margin-left:4px" title="Remove" onclick="removeEmp('${n}','${c}');return false">✕</a></span>`).join('') || '<span class="small" style="color:#999">None yet</span>'}</div>
+        <div class="row">
+          <input class="pin" style="width:220px" id="new_${n}" placeholder="New code(s), e.g. LUAB01, ALMO03" onkeydown="if(event.key==='Enter')addEmp('${n}')">
+          <button class="mini" onclick="addEmp('${n}')">Add</button>
+        </div></div>`;
+    }).join('');
+  }
 
-  teamShopFilter.innerHTML = `<span class="small">Shop:</span>` +
-    ["All",...SHOP_NAMES].map(s =>
-      `<button class="mini ${s===teamShop?'primary':''}" onclick="teamShop='${s}';renderAdmin()">${s}</button>`).join('');
+  shopLinks.innerHTML = scopeShops.map(s =>
+    `<div class="linkrow"><b>${s}</b><span class="link">${shopLink(s)}</span>
+      <button class="mini primary" onclick="copyLink('${s}')">Copy</button>
+      <a class="mini" style="text-decoration:none;color:#111" href="${shopLink(s)}" target="_blank">Open</a></div>`).join('');
 
-  devTable.innerHTML = `<tr><th>Employee</th><th>Device</th><th>Device ID</th><th>Registered</th><th></th></tr>` +
-    allEmps().map(e => {
-      const dv = devices[e];
-      return `<tr><td><b>${e}</b></td><td>${dv ? (dv.name||'unknown') : '<span class="chip no">Not registered</span>'}</td><td>${dv ? dv.id.slice(0,6) : '—'}${dv && dv.id===DEVICE_ID ? ' <span class="chip in">this device</span>' : ''}</td><td>${dv ? new Date(dv.ts).toLocaleDateString([],{day:'numeric',month:'short'})+' '+fmtT(dv.ts) : '—'}</td><td>${dv ? `<button class="mini" onclick="resetDevice('${e}')">Reset device</button>` : ''}</td></tr>`;
-    }).join('') || `<tr><td colspan="5" style="color:#999">No employees yet.</td></tr>`;
+  const rows = empRows(admShop);
+  devTable.innerHTML = `<tr>${allView?'<th>Shop</th>':''}<th>Employee</th><th>Device</th><th>Device ID</th><th>Registered</th><th></th></tr>` +
+    (rows.map(({shop, emp}) => {
+      const dv = devOf(shop, emp);
+      return `<tr>${allView?`<td><span class="chip shop">${shop}</span></td>`:''}<td><b>${emp}</b></td><td>${dv ? (dv.name||'unknown') : '<span class="chip no">Not registered</span>'}</td><td>${dv ? dv.id.slice(0,6) : '—'}${dv && dv.id===DEVICE_ID ? ' <span class="chip in">this device</span>' : ''}</td><td>${dv ? new Date(dv.ts).toLocaleDateString([],{day:'numeric',month:'short'})+' '+fmtT(dv.ts) : '—'}</td><td>${dv ? `<button class="mini" onclick="resetDevice('${shop}','${emp}')">Reset device</button>` : ''}</td></tr>`;
+    }).join('') || `<tr><td colspan="6" style="color:#999">No employees yet.</td></tr>`);
 
   const tk = dayKey(Date.now());
-  teamTable.innerHTML = `<tr><th>Employee</th><th>Shop</th><th>Status</th><th>Last punch</th><th>Worked today</th><th>GPS check</th></tr>` +
-    (teamShop==="All" ? allEmps() : shopEmps(teamShop)).map(e=>{
-      const ps = punches.filter(p=>p.emp===e && dayKey(p.ts)===tk && (teamShop==="All"||p.shop===teamShop));
-      const last = ps.pop();
-      const sh = last ? shops[last.shop] : null;
+  teamTable.innerHTML = `<tr>${allView?'<th>Shop</th>':''}<th>Employee</th><th>Status</th><th>Last punch</th><th>Worked today</th><th>GPS check</th></tr>` +
+    (rows.map(({shop, emp})=>{
+      const ps = punches.filter(p=>p.emp===emp && p.shop===shop && dayKey(p.ts)===tk);
+      const last = ps[ps.length-1];
+      const sh = shops[shop];
       const rad = sh ? sh.radius||150 : 150;
       const st = !last ? '<span class="chip no">No punches</span>'
         : last.type==='in' ? '<span class="chip in">In shop</span>' : '<span class="chip out">Clocked out</span>';
       const loc = last ? (last.dist<=rad?'<span class="chip in">at shop</span>':`<span class="chip warn">${last.dist} m away</span>`) : '—';
-      return `<tr><td><b>${e}</b></td><td>${last?`<span class="chip shop">${last.shop}</span>`:'—'}</td><td>${st}</td><td>${last?fmtT(last.ts):'—'}</td><td>${hoursToday(e, teamShop==="All"?null:teamShop)}</td><td>${loc}</td></tr>`;
-    }).join('');
+      return `<tr>${allView?`<td><span class="chip shop">${shop}</span></td>`:''}<td><b>${emp}</b></td><td>${st}</td><td>${last?fmtT(last.ts):'—'}</td><td>${hoursToday(emp, shop)}</td><td>${loc}</td></tr>`;
+    }).join('') || `<tr><td colspan="6" style="color:#999">No employees yet.</td></tr>`);
 
   fltToday.className = "mini" + (filter==='today' ? " primary" : "");
   fltAll.className = "mini" + (filter==='all' ? " primary" : "");
-  const ps = (filter==='today' ? punches.filter(p=>dayKey(p.ts)===tk) : punches.slice()).reverse();
-  logTable.innerHTML = `<tr><th>Date</th><th>Shop</th><th>Employee</th><th>Type</th><th>Time</th><th>GPS coords</th><th>Accuracy</th><th>Distance</th></tr>` +
-    (ps.map(p=>`<tr><td>${new Date(p.ts).toLocaleDateString([],{month:'short',day:'numeric'})}</td><td><span class="chip shop">${p.shop}</span></td><td><b>${p.emp}</b></td><td><span class="chip ${p.type}">${p.type.toUpperCase()}</span></td><td>${fmtT(p.ts)}</td><td>${p.lat}, ${p.lng}</td><td>±${p.acc} m</td><td>${p.dist} m</td></tr>`).join('')
+  btnCsv.textContent = allView ? "Export CSV (all shops)" : `Export CSV (${admShop})`;
+  const ps = scopedPunches().filter(p => filter==='all' || dayKey(p.ts)===tk).reverse();
+  logTable.innerHTML = `<tr><th>Date</th>${allView?'<th>Shop</th>':''}<th>Employee</th><th>Type</th><th>Time</th><th>GPS coords</th><th>Accuracy</th><th>Distance</th></tr>` +
+    (ps.map(p=>`<tr><td>${new Date(p.ts).toLocaleDateString([],{month:'short',day:'numeric'})}</td>${allView?`<td><span class="chip shop">${p.shop}</span></td>`:''}<td><b>${p.emp}</b></td><td><span class="chip ${p.type}">${p.type.toUpperCase()}</span></td><td>${fmtT(p.ts)}</td><td>${p.lat}, ${p.lng}</td><td>±${p.acc} m</td><td>${p.dist} m</td></tr>`).join('')
      || `<tr><td colspan="8" style="color:#999">No records yet.</td></tr>`);
 }
+function scopedPunches(){ return admShop === "All" ? punches.slice() : punches.filter(p => p.shop === admShop); }
 function setFilter(f){ filter=f; renderAdmin(); }
 
 function exportCSV(){
   const head = "date,shop,employee,type,time,lat,lng,accuracy_m,distance_from_shop_m,device_id\n";
-  const body = punches.map(p=>[new Date(p.ts).toISOString().slice(0,10),p.shop,p.emp,p.type,new Date(p.ts).toTimeString().slice(0,8),p.lat,p.lng,p.acc,p.dist,(p.device||'').slice(0,6)].join(",")).join("\n");
+  const body = scopedPunches().map(p=>[new Date(p.ts).toISOString().slice(0,10),p.shop,p.emp,p.type,new Date(p.ts).toTimeString().slice(0,8),p.lat,p.lng,p.acc,p.dist,(p.device||'').slice(0,6)].join(",")).join("\n");
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([head+body],{type:'text/csv'}));
-  a.download = "timeclock_punches.csv"; a.click();
+  a.download = `timeclock_${admShop==="All"?"all_shops":admShop}.csv`; a.click();
 }
 
 renderEmpGrid();
