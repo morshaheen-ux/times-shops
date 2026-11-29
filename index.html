@@ -176,6 +176,7 @@ const DB = {
     else { const d = await settingsDoc().get(); s = d.exists ? d.data() : null; }
     const out = Object.assign(def, s || {});
     out.pins = out.pins || {};
+    out.deviceLock = true; // no employee PINs: the registered phone is the proof of identity
     return out;
   },
   async saveSettings(s) {
@@ -222,9 +223,9 @@ const DB = {
 /* ---------------- languages ---------------- */
 const I18N = {
 en: {
-  title_clock:"Time Clock", enter_id_pin:"Enter your employee ID and PIN", emp_id:"Employee ID", pin:"PIN", continue:"Continue", checking:"Checking…",
-  this_phone:"This phone", too_many:"Too many wrong attempts on this phone. Try again in {n} min.", enter_both:"Enter your ID and PIN.",
-  no_conn:"No connection. Try again.", pin_not_set:"Your PIN is not set up yet. Ask the admin.", wrong_id_pin:"Wrong ID or PIN.", loading:"Loading…",
+  title_clock:"Time Clock", enter_id_pin:"Enter your employee ID", emp_id:"Employee ID", pin:"PIN", continue:"Continue", checking:"Checking…",
+  this_phone:"This phone", too_many:"Too many wrong attempts on this phone. Try again in {n} min.", enter_both:"Enter your ID.",
+  no_conn:"No connection. Try again.", pin_not_set:"Your PIN is not set up yet. Ask the admin.", wrong_id_pin:"Unknown employee ID.", loading:"Loading…",
   in_since:"Clocked in since {t}", currently_out:"Currently clocked out", clock_in:"Clock In", clock_out:"Clock Out", cancel_logout:"Cancel / log out",
   shop_not_set:"Shop location is not set. Ask the admin.", checking_loc:"Checking your location…",
   wrong_phone:"This phone is not registered to <b>{e}</b>.<br>Clock in with your own phone. If you changed your phone, ask the admin to reset it.",
@@ -265,9 +266,9 @@ en: {
   admin_short:"Admin PIN must be at least 4 digits.", saved:"Settings saved.", save_err:"Could not save: ", choose_shop:"Choose a shop", unknown_shop:"This shop link is not valid. Choose your shop:", shop_links:"Shop links", emp_link:"Employee link", adm_link:"Admin link", copy:"Copy", copied:"Copied", links_note:"Send each shop only its own employee link. Each admin link has its own admin PIN.", this_emp_link:"Employee link for this shop", all_shops:"All shops"
 },
 de: {
-  title_clock:"Zeiterfassung", enter_id_pin:"Mitarbeiter-ID und PIN eingeben", emp_id:"Mitarbeiter-ID", pin:"PIN", continue:"Weiter", checking:"Wird geprüft…",
-  this_phone:"Dieses Handy", too_many:"Zu viele Fehlversuche auf diesem Handy. Bitte in {n} Min. erneut versuchen.", enter_both:"Bitte ID und PIN eingeben.",
-  no_conn:"Keine Verbindung. Bitte erneut versuchen.", pin_not_set:"Ihre PIN ist noch nicht eingerichtet. Bitte an den Admin wenden.", wrong_id_pin:"Falsche ID oder PIN.", loading:"Wird geladen…",
+  title_clock:"Zeiterfassung", enter_id_pin:"Mitarbeiter-ID eingeben", emp_id:"Mitarbeiter-ID", pin:"PIN", continue:"Weiter", checking:"Wird geprüft…",
+  this_phone:"Dieses Handy", too_many:"Zu viele Fehlversuche auf diesem Handy. Bitte in {n} Min. erneut versuchen.", enter_both:"Bitte ID eingeben.",
+  no_conn:"Keine Verbindung. Bitte erneut versuchen.", pin_not_set:"Ihre PIN ist noch nicht eingerichtet. Bitte an den Admin wenden.", wrong_id_pin:"Unbekannte Mitarbeiter-ID.", loading:"Wird geladen…",
   in_since:"Eingestempelt seit {t}", currently_out:"Derzeit ausgestempelt", clock_in:"Einstempeln", clock_out:"Ausstempeln", cancel_logout:"Abbrechen / abmelden",
   shop_not_set:"Der Shop-Standort ist nicht festgelegt. Bitte an den Admin wenden.", checking_loc:"Standort wird geprüft…",
   wrong_phone:"Dieses Handy ist nicht für <b>{e}</b> registriert.<br>Bitte mit dem eigenen Handy einstempeln. Bei einem neuen Handy den Admin um Zurücksetzung bitten.",
@@ -308,9 +309,9 @@ de: {
   admin_short:"Admin-PIN muss mind. 4 Ziffern haben.", saved:"Einstellungen gespeichert.", save_err:"Speichern fehlgeschlagen: ", choose_shop:"Shop auswählen", unknown_shop:"Dieser Shop-Link ist ungültig. Bitte Shop auswählen:", shop_links:"Shop-Links", emp_link:"Mitarbeiter-Link", adm_link:"Admin-Link", copy:"Kopieren", copied:"Kopiert", links_note:"Jedem Shop nur seinen eigenen Mitarbeiter-Link schicken. Jeder Admin-Link hat eine eigene Admin-PIN.", this_emp_link:"Mitarbeiter-Link für diesen Shop", all_shops:"Alle Shops"
 },
 ar: {
-  title_clock:"تسجيل الدوام", enter_id_pin:"أدخل رقم الموظف والرمز السري", emp_id:"رقم الموظف", pin:"الرمز السري", continue:"متابعة", checking:"جارٍ التحقق…",
-  this_phone:"هذا الهاتف", too_many:"محاولات خاطئة كثيرة على هذا الهاتف. حاول مرة أخرى بعد {n} دقيقة.", enter_both:"أدخل رقم الموظف والرمز السري.",
-  no_conn:"لا يوجد اتصال. حاول مرة أخرى.", pin_not_set:"لم يتم إعداد رمزك السري بعد. تواصل مع المسؤول.", wrong_id_pin:"رقم الموظف أو الرمز السري غير صحيح.", loading:"جارٍ التحميل…",
+  title_clock:"تسجيل الدوام", enter_id_pin:"أدخل رقم الموظف", emp_id:"رقم الموظف", pin:"الرمز السري", continue:"متابعة", checking:"جارٍ التحقق…",
+  this_phone:"هذا الهاتف", too_many:"محاولات خاطئة كثيرة على هذا الهاتف. حاول مرة أخرى بعد {n} دقيقة.", enter_both:"أدخل رقم الموظف.",
+  no_conn:"لا يوجد اتصال. حاول مرة أخرى.", pin_not_set:"لم يتم إعداد رمزك السري بعد. تواصل مع المسؤول.", wrong_id_pin:"رقم الموظف غير معروف.", loading:"جارٍ التحميل…",
   in_since:"في الدوام منذ {t}", currently_out:"خارج الدوام حالياً", clock_in:"بدء الدوام", clock_out:"إنهاء الدوام", cancel_logout:"إلغاء / خروج",
   shop_not_set:"لم يتم تحديد موقع المحل. تواصل مع المسؤول.", checking_loc:"جارٍ التحقق من موقعك…",
   wrong_phone:"هذا الهاتف غير مسجّل باسم <b>{e}</b>.<br>سجّل من هاتفك الخاص. إذا غيّرت هاتفك، اطلب من المسؤول إعادة تعيينه.",
@@ -455,7 +456,6 @@ function empView() {
     ${demoBanner()}
     <form class="card" id="lf" autocomplete="off">
       <input id="eid" class="pin" dir="ltr" style="letter-spacing:3px;text-transform:uppercase" placeholder="${t("emp_id")}" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off">
-      <input id="epin" class="pin" dir="ltr" type="password" inputmode="numeric" maxlength="8" placeholder="${t("pin")}" autocomplete="off">
       <button class="big in" type="submit" id="lb">${t("continue")}</button>
       <div id="msg"></div>
     </form>
@@ -467,14 +467,12 @@ function empView() {
     const reset = () => { lb.disabled = false; lb.textContent = t("continue"); };
     const left = lockLeft();
     if (left) { m.innerHTML = alertBox("err", t("too_many", { n: Math.ceil(left / 60000) })); return; }
-    const emp = $("#eid").value.trim().toUpperCase(), pin = $("#epin").value.trim();
-    if (!emp || !pin) { m.innerHTML = alertBox("err", t("enter_both")); return; }
+    const emp = $("#eid").value.trim().toUpperCase();
+    if (!emp) { m.innerHTML = alertBox("err", t("enter_both")); return; }
     lb.disabled = true; lb.textContent = t("checking");
     try { S = await DB.getSettings(); } catch { reset(); m.innerHTML = alertBox("err", t("no_conn")); return; }
-    const known = S.employees.includes(emp);
-    if (known && !S.pins[emp]) { reset(); m.innerHTML = alertBox("warn", t("pin_not_set")); return; }
-    if (!known || await sha(emp + ":" + pin) !== S.pins[emp]) {
-      failAttempt(); $("#epin").value = ""; reset();
+    if (!S.employees.includes(emp)) {
+      failAttempt(); reset();
       m.innerHTML = alertBox("err", t("wrong_id_pin")); return;
     }
     clearFails();
@@ -525,7 +523,7 @@ async function doPunch(emp, type) {
     fail(alertBox("err", html));
   };
 
-  if (S.deviceLock) {
+  {
     let all;
     try { all = await DB.allStatus(); } catch { return fail(alertBox("err", t("no_conn"))); }
     const mine = all[emp]?.device;
@@ -585,13 +583,11 @@ function adminLogin() {
 
 function adminShell() {
   clearInterval(liveTimer);
-  const np = S.employees.filter(e => !S.pins[e]);
   app.innerHTML = `<div class="wrap wide">
     ${langBar()}
     <header class="top"><div><div class="brand">${t("admin_center")} · ${esc(SHOP.name)}</div><div class="sub">${esc(S.shopName)}${DEMO ? " · " + t("demo_mode") : ""}</div></div>
       <div><button class="ghost" id="lo">${t("logout")}</button></div></header>
     ${!S.shop ? alertBox("warn", t("set_loc_warn")) + "<br>" : ""}
-    ${np.length ? alertBox("warn", t("no_pin_warn", { n: np.length, list: ltr(np.map(esc).join(", ")) })) + "<br>" : ""}
     <div class="alert ok" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${t("this_emp_link")}:</b> <span class="ltr" style="word-break:break-all;flex:1">${esc(empLink(SHOP.id))}</span> <button class="ghost" data-copy="${esc(empLink(SHOP.id))}">${t("copy")}</button></div>
     <nav class="tabs">${[["live", t("tab_live")], ["rec", t("tab_rec")], ["set", t("tab_set")]].map(([k, l]) => `<button data-t="${k}" class="${adminTab === k ? "act" : ""}">${l}</button>`).join("")}</nav>
     <div id="pane"><div class="spinner"></div></div></div>`;
@@ -692,16 +688,11 @@ function settingsPane() {
       <label class="chk"><input type="checkbox" id="enf" ${S.enforce ? "checked" : ""}> ${t("enforce")}</label>
     </section>
     <section><h3>${t("s_lock")}</h3>
-      <label class="chk"><input type="checkbox" id="dl" ${S.deviceLock ? "checked" : ""}> ${t("lock_lbl")}</label>
+      <p style="margin:0">${t("lock_lbl")}</p>
       <p class="sub small" style="margin:0">${t("lock_note")}</p>
       <div id="devs"><div class="spinner"></div></div></section>
     <section><h3>${t("s_emps")}</h3><p class="sub small" style="margin:0">${t("one_per_line")}</p>
       <textarea id="emps" dir="ltr" rows="10">${esc(S.employees.join("\n"))}</textarea></section>
-    <section><h3>${t("s_pins")}</h3>
-      <p class="sub small" style="margin:0">${t("pins_note")}</p>
-      <div>${S.employees.map(e => `<div class="pinrow"><b class="ltr">${esc(e)}</b><span class="badge ${S.pins[e] ? "ok" : ""}">${S.pins[e] ? t("pin_set") : t("no_pin")}</span>
-        <input data-p="${esc(e)}" dir="ltr" type="password" inputmode="numeric" placeholder="${t("new_pin")}" autocomplete="new-password">
-        <label class="chk"><input type="checkbox" data-c="${esc(e)}"> ${t("remove")}</label></div>`).join("")}</div></section>
     <section><h3>${t("admin_pin")}</h3><input id="nap" dir="ltr" type="password" inputmode="numeric" placeholder="${t("new_admin_pin")}" autocomplete="new-password"></section>
     <button id="sv" class="big in">${t("save_settings")}</button><div id="msg"></div>
   </div>`;
@@ -739,17 +730,10 @@ function settingsPane() {
     if (!(rad >= 20 && rad <= 2000)) { m.innerHTML = alertBox("err", t("bad_radius")); return; }
     if (!emps.length) { m.innerHTML = alertBox("err", t("need_emp")); return; }
 
-    const pins = { ...S.pins };
-    for (const inp of pane.querySelectorAll("[data-p]")) {
-      const e = inp.dataset.p, v = inp.value.trim();
-      if (v) { if (v.length < 4) { m.innerHTML = alertBox("err", t("pin_short", { e: esc(e) })); return; } pins[e] = await sha(e + ":" + v); }
-    }
-    pane.querySelectorAll("[data-c]").forEach(c => { if (c.checked) delete pins[c.dataset.c]; });
-
     const nap = $("#nap").value.trim();
     if (nap && nap.length < 4) { m.innerHTML = alertBox("err", t("admin_short")); return; }
 
-    const ns = { ...S, shopName: $("#sn").value.trim() || "Shop", shop: isNaN(lat) ? null : { lat, lng }, radius: rad, enforce: $("#enf").checked, deviceLock: $("#dl").checked, employees: emps, pins };
+    const ns = { ...S, shopName: $("#sn").value.trim() || "Shop", shop: isNaN(lat) ? null : { lat, lng }, radius: rad, enforce: $("#enf").checked, deviceLock: true, employees: emps };
     if (nap) ns.adminHash = await sha("admin:" + nap);
     try { await DB.saveSettings(ns); S = ns; adminShell(); setTimeout(() => { const mm = $("#msg"); if (mm) mm.innerHTML = alertBox("ok", t("saved")); }, 50); }
     catch (e) { m.innerHTML = alertBox("err", t("save_err") + esc(e.message)); }
