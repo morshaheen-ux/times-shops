@@ -99,6 +99,14 @@ footer a{color:var(--mute);font-size:13px}
 [dir=rtl] .ecard{border-left:1px solid var(--line);border-right:5px solid var(--line)}
 [dir=rtl] .ecard.on{border-right-color:var(--green)}
 .tbl th,.tbl td{text-align:start}
+.big.pause{background:var(--amber)}
+.btnrow{display:flex;gap:10px}.btnrow .big{flex:1}
+.state.pz{background:var(--amber-bg);color:var(--amber)}
+.ecard.pz{border-left-color:var(--amber)}.ecard.pz .est{color:var(--amber)}
+[dir=rtl] .ecard.pz{border-right-color:var(--amber)}
+.done.pause .tick{background:var(--amber)}
+.stats{grid-template-columns:repeat(4,1fr)}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -106,6 +114,7 @@ footer a{color:var(--mute);font-size:13px}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 /* =========================================================
    1) PASTE YOUR FIREBASE CONFIG HERE
@@ -168,6 +177,7 @@ const settingsDoc = () => fs.collection("timeclock_settings").doc(IS_LEGACY ? "m
 const statusId = emp => IS_LEGACY ? emp : SHOP.id + "__" + emp;
 const inThisShop = p => p.shop === SHOP.id || (IS_LEGACY && !p.shop);
 
+const STATE_AFTER = { in: "in", pause: "pause", resume: "in", out: "out" };
 const DB = {
   async getSettings() {
     const def = { shopName: SHOP ? SHOP.name : "Shop", employees: DEFAULT_EMPLOYEES.slice(), shop: null, radius: 100, enforce: true, deviceLock: true, adminHash: null, pins: {} };
@@ -199,14 +209,17 @@ const DB = {
     return o;
   },
   async punch(p, updateStatus) {
+    // status.state: "in" | "pause" | "out";  status.start = when the current shift began
+    const stUpd = { state: STATE_AFTER[p.type] || p.type, t: p.t, inside: p.inside, device: p.deviceId };
+    if (p.type === "in") stUpd.start = p.t;
     if (DEMO) {
       const a = LS.get("punches", []); a.push({ ...p, id: String(Date.now()) }); LS.set("punches", a);
-      if (updateStatus) { const st = LS.get("status", {}); st[p.emp] = { ...(st[p.emp] || {}), state: p.type, t: p.t, inside: p.inside, device: p.deviceId }; LS.set("status", st); }
+      if (updateStatus) { const st = LS.get("status", {}); st[p.emp] = { ...(st[p.emp] || {}), ...stUpd }; LS.set("status", st); }
       return;
     }
     const batch = fs.batch();
     batch.set(fs.collection("timeclock_punches").doc(), { ...p, serverTime: firebase.firestore.FieldValue.serverTimestamp() });
-    if (updateStatus) batch.set(fs.collection("timeclock_status").doc(statusId(p.emp)), { state: p.type, t: p.t, inside: p.inside, device: p.deviceId, shop: SHOP.id }, { merge: true });
+    if (updateStatus) batch.set(fs.collection("timeclock_status").doc(statusId(p.emp)), { ...stUpd, shop: SHOP.id }, { merge: true });
     await batch.commit();
   },
   async setDevice(emp, dev) {
@@ -247,7 +260,7 @@ en: {
   flag_outside:"outside shop area", flag_shared:"shared phone today", refresh_note:"Refreshes every 2 minutes · last update {t}", refresh_now:"Refresh now",
   rej:"Rejected – {r}", r_outside:"outside area", r_other:"wrong phone", r_taken:"another employee's phone", at_shop:"At shop", outside:"Outside",
   a_in:"Clock in", a_out:"Clock out", a_rin:"Clock in (blocked)", a_rout:"Clock out (blocked)", from:"From", to:"To", employee:"Employee",
-  all_emps:"All employees", show:"Show", export:"Export CSV", hours:"Hours", shifts:"Shifts", loc_flags:"Location flags", still_in:"still in",
+  all_emps:"All employees", show:"Show", export:"Export Excel", hours:"Hours", shifts:"Shifts", loc_flags:"Location flags", still_in:"still in",
   no_out:"no clock-out", all_entries:"All entries ({n})", date:"Date", time:"Time", action:"Action", coords:"Coordinates", distance:"Distance",
   accuracy:"GPS accuracy", status:"Status", map:"Map", open:"Open", shared_b:"shared", no_entries:"No entries in this period.", m:"m",
   hm:"{h}h {m}m", latitude:"Latitude", longitude:"Longitude",
@@ -263,7 +276,12 @@ en: {
   reset_confirm:"Reset the phone for {e}? Their next clock-in will register the new phone.", reset_fail:"Could not reset: ",
   getting_loc:"Getting location…", got_loc:"Got it (accuracy ±{a} m). Press Save.", bad_coords:"Latitude/longitude are not valid.",
   bad_radius:"Radius must be between 20 and 2000 m.", need_emp:"Add at least one employee.", pin_short:"PIN for {e} must be at least 4 digits.",
-  admin_short:"Admin PIN must be at least 4 digits.", saved:"Settings saved.", save_err:"Could not save: ", choose_shop:"Choose a shop", unknown_shop:"This shop link is not valid. Choose your shop:", shop_links:"Shop links", emp_link:"Employee link", adm_link:"Admin link", copy:"Copy", copied:"Copied", links_note:"Send each shop only its own employee link. Each admin link has its own admin PIN.", this_emp_link:"Employee link for this shop", all_shops:"All shops"
+  admin_short:"Admin PIN must be at least 4 digits.", saved:"Settings saved.", save_err:"Could not save: ", choose_shop:"Choose a shop", unknown_shop:"This shop link is not valid. Choose your shop:", shop_links:"Shop links", emp_link:"Employee link", adm_link:"Admin link", copy:"Copy", copied:"Copied", links_note:"Send each shop only its own employee link. Each admin link has its own admin PIN.", this_emp_link:"Employee link for this shop", all_shops:"All shops",
+  pause_start:"Start pause", pause_end:"End pause", on_pause_since:"On pause since {t}", done_pause:"Pause started", done_resume:"Pause ended – back to work",
+  st_pause:"● PAUSE", on_pause_now:"on pause now", a_pause:"Pause start", a_resume:"Pause end", a_rpause:"Pause start (blocked)", a_rresume:"Pause end (blocked)",
+  worked:"Worked (minus pause)", pause_col:"Pause", gross:"Gross hours", pause_h:"Pause hours", net_h:"Net hours (worked)", pauses:"Pauses",
+  first_in:"Clock in", last_out_col:"Clock out", note:"Note", total:"TOTAL", open_shift:"still clocked in (counted until now)", no_out_note:"no clock-out (counted until last entry)",
+  xl_none:"Nothing to export — press Show first.", xl_fail:"Excel library could not load. Check your internet connection."
 },
 de: {
   title_clock:"Zeiterfassung", enter_id_pin:"Mitarbeiter-ID eingeben", emp_id:"Mitarbeiter-ID", pin:"PIN", continue:"Weiter", checking:"Wird geprüft…",
@@ -290,7 +308,7 @@ de: {
   flag_outside:"außerhalb des Shops", flag_shared:"geteiltes Handy heute", refresh_note:"Aktualisiert alle 2 Minuten · zuletzt {t}", refresh_now:"Jetzt aktualisieren",
   rej:"Abgelehnt – {r}", r_outside:"außerhalb", r_other:"falsches Handy", r_taken:"Handy eines anderen Mitarbeiters", at_shop:"Im Shop", outside:"Außerhalb",
   a_in:"Einstempeln", a_out:"Ausstempeln", a_rin:"Einstempeln (blockiert)", a_rout:"Ausstempeln (blockiert)", from:"Von", to:"Bis", employee:"Mitarbeiter",
-  all_emps:"Alle Mitarbeiter", show:"Anzeigen", export:"CSV exportieren", hours:"Stunden", shifts:"Schichten", loc_flags:"Standort-Warnungen", still_in:"noch da",
+  all_emps:"Alle Mitarbeiter", show:"Anzeigen", export:"Excel exportieren", hours:"Stunden", shifts:"Schichten", loc_flags:"Standort-Warnungen", still_in:"noch da",
   no_out:"kein Ausstempeln", all_entries:"Alle Einträge ({n})", date:"Datum", time:"Uhrzeit", action:"Aktion", coords:"Koordinaten", distance:"Entfernung",
   accuracy:"GPS-Genauigkeit", status:"Status", map:"Karte", open:"Öffnen", shared_b:"geteilt", no_entries:"Keine Einträge in diesem Zeitraum.", m:"m",
   hm:"{h} Std. {m} Min.", latitude:"Breitengrad", longitude:"Längengrad",
@@ -306,7 +324,12 @@ de: {
   reset_confirm:"Handy für {e} zurücksetzen? Beim nächsten Einstempeln wird das neue Handy registriert.", reset_fail:"Zurücksetzen fehlgeschlagen: ",
   getting_loc:"Standort wird ermittelt…", got_loc:"Erfasst (Genauigkeit ±{a} m). Jetzt speichern.", bad_coords:"Breiten-/Längengrad ungültig.",
   bad_radius:"Der Radius muss zwischen 20 und 2000 m liegen.", need_emp:"Mindestens einen Mitarbeiter hinzufügen.", pin_short:"PIN für {e} muss mind. 4 Ziffern haben.",
-  admin_short:"Admin-PIN muss mind. 4 Ziffern haben.", saved:"Einstellungen gespeichert.", save_err:"Speichern fehlgeschlagen: ", choose_shop:"Shop auswählen", unknown_shop:"Dieser Shop-Link ist ungültig. Bitte Shop auswählen:", shop_links:"Shop-Links", emp_link:"Mitarbeiter-Link", adm_link:"Admin-Link", copy:"Kopieren", copied:"Kopiert", links_note:"Jedem Shop nur seinen eigenen Mitarbeiter-Link schicken. Jeder Admin-Link hat eine eigene Admin-PIN.", this_emp_link:"Mitarbeiter-Link für diesen Shop", all_shops:"Alle Shops"
+  admin_short:"Admin-PIN muss mind. 4 Ziffern haben.", saved:"Einstellungen gespeichert.", save_err:"Speichern fehlgeschlagen: ", choose_shop:"Shop auswählen", unknown_shop:"Dieser Shop-Link ist ungültig. Bitte Shop auswählen:", shop_links:"Shop-Links", emp_link:"Mitarbeiter-Link", adm_link:"Admin-Link", copy:"Kopieren", copied:"Kopiert", links_note:"Jedem Shop nur seinen eigenen Mitarbeiter-Link schicken. Jeder Admin-Link hat eine eigene Admin-PIN.", this_emp_link:"Mitarbeiter-Link für diesen Shop", all_shops:"Alle Shops",
+  pause_start:"Pause starten", pause_end:"Pause beenden", on_pause_since:"In Pause seit {t}", done_pause:"Pause gestartet", done_resume:"Pause beendet – weiter geht's",
+  st_pause:"● PAUSE", on_pause_now:"jetzt in Pause", a_pause:"Pause Beginn", a_resume:"Pause Ende", a_rpause:"Pause Beginn (blockiert)", a_rresume:"Pause Ende (blockiert)",
+  worked:"Gearbeitet (ohne Pause)", pause_col:"Pause", gross:"Brutto-Stunden", pause_h:"Pausen-Stunden", net_h:"Netto-Stunden (gearbeitet)", pauses:"Pausen",
+  first_in:"Einstempeln", last_out_col:"Ausstempeln", note:"Hinweis", total:"GESAMT", open_shift:"noch eingestempelt (bis jetzt gezählt)", no_out_note:"kein Ausstempeln (bis letzten Eintrag gezählt)",
+  xl_none:"Nichts zu exportieren – zuerst „Anzeigen“ drücken.", xl_fail:"Excel-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen."
 },
 ar: {
   title_clock:"تسجيل الدوام", enter_id_pin:"أدخل رقم الموظف", emp_id:"رقم الموظف", pin:"الرمز السري", continue:"متابعة", checking:"جارٍ التحقق…",
@@ -333,7 +356,7 @@ ar: {
   flag_outside:"خارج منطقة المحل", flag_shared:"هاتف مشترك اليوم", refresh_note:"يتحدّث كل دقيقتين · آخر تحديث {t}", refresh_now:"تحديث الآن",
   rej:"مرفوض – {r}", r_outside:"خارج المنطقة", r_other:"هاتف خاطئ", r_taken:"هاتف موظف آخر", at_shop:"في المحل", outside:"خارج المحل",
   a_in:"بدء الدوام", a_out:"إنهاء الدوام", a_rin:"بدء الدوام (مرفوض)", a_rout:"إنهاء الدوام (مرفوض)", from:"من", to:"إلى", employee:"الموظف",
-  all_emps:"كل الموظفين", show:"عرض", export:"تصدير CSV", hours:"الساعات", shifts:"المناوبات", loc_flags:"تنبيهات الموقع", still_in:"ما زال في الدوام",
+  all_emps:"كل الموظفين", show:"عرض", export:"تصدير Excel", hours:"الساعات", shifts:"المناوبات", loc_flags:"تنبيهات الموقع", still_in:"ما زال في الدوام",
   no_out:"بدون إنهاء دوام", all_entries:"كل السجلات ({n})", date:"التاريخ", time:"الوقت", action:"الإجراء", coords:"الإحداثيات", distance:"المسافة",
   accuracy:"دقة GPS", status:"الحالة", map:"الخريطة", open:"فتح", shared_b:"مشترك", no_entries:"لا توجد سجلات في هذه الفترة.", m:"م",
   hm:"{h} س {m} د", latitude:"خط العرض", longitude:"خط الطول",
@@ -349,7 +372,12 @@ ar: {
   reset_confirm:"إعادة تعيين هاتف {e}؟ سيتم تسجيل الهاتف الجديد عند تسجيله القادم.", reset_fail:"تعذّرت إعادة التعيين: ",
   getting_loc:"جارٍ تحديد الموقع…", got_loc:"تم (الدقة ±{a} م). اضغط حفظ.", bad_coords:"خط العرض أو الطول غير صالح.",
   bad_radius:"يجب أن يكون نصف القطر بين 20 و2000 م.", need_emp:"أضف موظفاً واحداً على الأقل.", pin_short:"يجب أن يكون رمز {e} من 4 أرقام على الأقل.",
-  admin_short:"يجب أن يكون رمز المسؤول من 4 أرقام على الأقل.", saved:"تم حفظ الإعدادات.", save_err:"تعذّر الحفظ: ", choose_shop:"اختر المحل", unknown_shop:"رابط المحل غير صالح. اختر محلك:", shop_links:"روابط المحلات", emp_link:"رابط الموظفين", adm_link:"رابط الإدارة", copy:"نسخ", copied:"تم النسخ", links_note:"أرسل لكل محل رابط الموظفين الخاص به فقط. لكل رابط إدارة رمز مسؤول خاص به.", this_emp_link:"رابط الموظفين لهذا المحل", all_shops:"كل المحلات"
+  admin_short:"يجب أن يكون رمز المسؤول من 4 أرقام على الأقل.", saved:"تم حفظ الإعدادات.", save_err:"تعذّر الحفظ: ", choose_shop:"اختر المحل", unknown_shop:"رابط المحل غير صالح. اختر محلك:", shop_links:"روابط المحلات", emp_link:"رابط الموظفين", adm_link:"رابط الإدارة", copy:"نسخ", copied:"تم النسخ", links_note:"أرسل لكل محل رابط الموظفين الخاص به فقط. لكل رابط إدارة رمز مسؤول خاص به.", this_emp_link:"رابط الموظفين لهذا المحل", all_shops:"كل المحلات",
+  pause_start:"بدء الاستراحة", pause_end:"إنهاء الاستراحة", on_pause_since:"في استراحة منذ {t}", done_pause:"بدأت الاستراحة", done_resume:"انتهت الاستراحة – عودة للعمل",
+  st_pause:"● استراحة", on_pause_now:"في استراحة الآن", a_pause:"بدء استراحة", a_resume:"نهاية استراحة", a_rpause:"بدء استراحة (مرفوض)", a_rresume:"نهاية استراحة (مرفوض)",
+  worked:"ساعات العمل (بدون الاستراحة)", pause_col:"الاستراحة", gross:"إجمالي الساعات", pause_h:"ساعات الاستراحة", net_h:"صافي ساعات العمل", pauses:"عدد الاستراحات",
+  first_in:"بدء الدوام", last_out_col:"إنهاء الدوام", note:"ملاحظة", total:"المجموع", open_shift:"ما زال في الدوام (محسوب حتى الآن)", no_out_note:"بدون إنهاء دوام (محسوب حتى آخر تسجيل)",
+  xl_none:"لا يوجد ما يُصدَّر — اضغط عرض أولاً.", xl_fail:"تعذّر تحميل مكتبة Excel. تحقّق من اتصال الإنترنت."
 }};
 const LANGS = { en: "EN", de: "DE", ar: "عربي" };
 let L = (() => { let l = null; try { l = JSON.parse(localStorage.getItem("tc_lang")); } catch {}
@@ -420,14 +448,42 @@ function distM(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+/* Builds shifts: clock-in → (pause → pause end)* → clock-out.
+   gross = clock-out − clock-in, net = gross − pause time.
+   Open shift: counted until `now` if given, otherwise until its last entry (flagged). */
+function buildShifts(ps, now) {
+  const shifts = [], cur = {};
+  const finish = (s, end) => { if (s.pStart != null) { s.pause += Math.max(0, end - s.pStart); s.pStart = null; } s.end = end; };
+  ps.filter(p => p.type === "in" || p.type === "pause" || p.type === "resume" || p.type === "out")
+    .sort((a, b) => a.t - b.t).forEach(p => {
+      let s = cur[p.emp];
+      if (p.type === "in") {
+        if (s) { finish(s, s.last); s.noOut = true; }
+        s = cur[p.emp] = { emp: p.emp, start: p.t, end: null, pause: 0, pauses: 0, pStart: null, last: p.t, open: false, noOut: false };
+        shifts.push(s); return;
+      }
+      if (!s) return; // entry without a clock-in in this period
+      s.last = p.t;
+      if (p.type === "pause") { if (s.pStart == null) { s.pStart = p.t; s.pauses++; } }
+      else if (p.type === "resume") { if (s.pStart != null) { s.pause += p.t - s.pStart; s.pStart = null; } }
+      else { finish(s, p.t); cur[p.emp] = null; }
+    });
+  for (const e in cur) {
+    const s = cur[e]; if (!s) continue;
+    s.onPause = s.pStart != null;
+    // forgot to clock out long ago? don't count until now — stop at the last entry instead
+    if (now && now - s.start < 16 * 3600000) { s.open = true; finish(s, now); } else { s.noOut = true; finish(s, s.last); }
+  }
+  shifts.forEach(s => { s.gross = Math.max(0, s.end - s.start); s.net = Math.max(0, s.gross - s.pause); });
+  return shifts;
+}
 function calcHours(ps, now) {
-  const r = {}, open = {};
-  ps.filter(p => p.type === "in" || p.type === "out").sort((a, b) => a.t - b.t).forEach(p => {
-    r[p.emp] = r[p.emp] || { ms: 0, open: false, shifts: 0 };
-    if (p.type === "in") { open[p.emp] = p.t; r[p.emp].shifts++; }
-    else if (open[p.emp] != null) { r[p.emp].ms += p.t - open[p.emp]; open[p.emp] = null; }
+  const r = {};
+  buildShifts(ps, now).forEach(s => {
+    const x = r[s.emp] = r[s.emp] || { ms: 0, gross: 0, pause: 0, open: false, noOut: false, shifts: 0 };
+    x.ms += s.net; x.gross += s.gross; x.pause += s.pause; x.shifts++;
+    if (s.open) x.open = true; if (s.noOut) x.noOut = true;
   });
-  for (const e in open) if (open[e] != null) { r[e].open = true; if (now) r[e].ms += now - open[e]; }
   return r;
 }
 const demoBanner = () => DEMO ? alertBox("warn demo", t("demo")) : "";
@@ -485,22 +541,32 @@ async function empStep(emp) {
   let st = null;
   try { S = await DB.getSettings(); st = await DB.getStatus(emp); }
   catch (e) { app.innerHTML = `<div class="wrap">${alertBox("err", t("no_conn"))}</div>`; resetTimer = setTimeout(empView, 3000); return; }
-  const next = st && st.state === "in" ? "out" : "in";
+  const state = st?.state === "in" || st?.state === "pause" ? st.state : "out";
+  const stateLine = state === "in" ? `<div class="state on">${t("in_since", { t: fmtWhen(st.start || st.t) })}</div>`
+    : state === "pause" ? `<div class="state pz">${t("on_pause_since", { t: fmtWhen(st.t) })}</div>`
+    : `<div class="state">${t("currently_out")}</div>`;
+  const btns = state === "out" ? `<button class="big in" data-a="in">${t("clock_in")}</button>`
+    : `<div class="btnrow">${state === "in" ? `<button class="big pause" data-a="pause">${t("pause_start")}</button>`
+                                             : `<button class="big in" data-a="resume">${t("pause_end")}</button>`}
+       <button class="big out" data-a="out">${t("clock_out")}</button></div>`;
   app.innerHTML = `<div class="wrap"><div class="card">
     <div class="who ltr">${esc(emp)}</div>
-    <div class="state ${next === "out" ? "on" : ""}">${next === "out" ? t("in_since", { t: fmtWhen(st.t) }) : t("currently_out")}</div>
-    <button id="go" class="big ${next}">${next === "in" ? t("clock_in") : t("clock_out")}</button>
+    ${stateLine}
+    ${btns}
     <div id="msg"></div>
     <button id="back" class="link">${t("cancel_logout")}</button>
   </div></div>`;
   $("#back").onclick = empView;
-  $("#go").onclick = () => doPunch(emp, next);
+  app.querySelectorAll("[data-a]").forEach(b => b.onclick = () => doPunch(emp, b.dataset.a, b));
   resetTimer = setTimeout(empView, 60000);
 }
 
-async function doPunch(emp, type) {
-  const go = $("#go"), msg = $("#msg"), label = type === "in" ? t("clock_in") : t("clock_out");
-  const fail = html => { msg.innerHTML = html; go.disabled = false; go.textContent = label; };
+const PUNCH_LABEL = { in: "clock_in", out: "clock_out", pause: "pause_start", resume: "pause_end" };
+const PUNCH_DONE = { in: "done_in", out: "done_out", pause: "done_pause", resume: "done_resume" };
+async function doPunch(emp, type, go) {
+  const msg = $("#msg"), label = t(PUNCH_LABEL[type]), all_btns = app.querySelectorAll("[data-a]");
+  const fail = html => { msg.innerHTML = html; all_btns.forEach(b => b.disabled = false); go.textContent = label; };
+  all_btns.forEach(b => b.disabled = true);
   clearTimeout(resetTimer); resetTimer = setTimeout(empView, 60000);
 
   if (!S.shop) return fail(alertBox("warn", t("shop_not_set")));
@@ -542,7 +608,7 @@ async function doPunch(emp, type) {
 
   app.innerHTML = `<div class="wrap"><div class="card center done ${type}">
     <div class="tick">✓</div>
-    <h2>${type === "in" ? t("done_in") : t("done_out")}</h2>
+    <h2>${t(PUNCH_DONE[type])}</h2>
     <div class="who">${ltr(esc(emp) + " · " + fmtT(rec.t))}</div>
     ${!inside ? `<p class="warnline">${t("done_outside")}</p>` : ""}
     <p class="sub">${t("done_note")}</p>
@@ -607,17 +673,19 @@ async function live() {
   } catch (e) { pane.innerHTML = alertBox("err", t("load_fail") + esc(e.message)); return; }
   const hrs = calcHours(today, Date.now());
   const inCount = S.employees.filter(e => st[e]?.state === "in").length;
+  const pzCount = S.employees.filter(e => st[e]?.state === "pause").length;
   const flags = today.filter(p => !p.inside || p.type.startsWith("rejected")).length;
   const shared = sharedPhones(today);
   const sharedEmps = new Set(Object.values(shared).flat());
   pane.innerHTML = `${sharedAlert(shared)}
-    <div class="stats"><div><b>${inCount}</b><span>${t("in_now")}</span></div><div><b>${S.employees.length - inCount}</b><span>${t("out_now")}</span></div><div><b>${flags}</b><span>${t("flags_today")}</span></div></div>
+    <div class="stats"><div><b>${inCount}</b><span>${t("in_now")}</span></div><div><b>${pzCount}</b><span>${t("on_pause_now")}</span></div><div><b>${S.employees.length - inCount - pzCount}</b><span>${t("out_now")}</span></div><div><b>${flags}</b><span>${t("flags_today")}</span></div></div>
     <div class="board">${S.employees.map(e => {
-      const s = st[e], on = s?.state === "in";
-      return `<div class="ecard ${on ? "on" : ""}">
-        <div class="eid ltr">${esc(e)}</div><div class="est">${on ? t("st_in") : t("st_out")}</div>
-        <div class="emeta">${s ? (on ? t("since", { t: fmtWhen(s.t) }) : t("last_out", { t: fmtWhen(s.t) })) : t("no_records")}</div>
+      const s = st[e], on = s?.state === "in", pz = s?.state === "pause";
+      return `<div class="ecard ${on ? "on" : pz ? "pz" : ""}">
+        <div class="eid ltr">${esc(e)}</div><div class="est">${on ? t("st_in") : pz ? t("st_pause") : t("st_out")}</div>
+        <div class="emeta">${s ? (on ? t("since", { t: fmtWhen(s.start || s.t) }) : pz ? t("since", { t: fmtWhen(s.t) }) : t("last_out", { t: fmtWhen(s.t) })) : t("no_records")}</div>
         <div class="emeta">${t("today_h", { h: fmtH(hrs[e]?.ms || 0) })}${hrs[e]?.open ? t("running") : ""}</div>
+        ${hrs[e]?.pause ? `<div class="emeta">${t("pause_col")}: ${fmtH(hrs[e].pause)}</div>` : ""}
         ${s && !s.inside ? `<span class="flag">${t("flag_outside")}</span>` : ""}
         ${sharedEmps.has(e) ? `<span class="flag red">${t("flag_shared")}</span>` : ""}
       </div>`; }).join("")}</div>
@@ -633,7 +701,10 @@ function statusBadge(p) {
   const cls = p.type.startsWith("rejected") ? "bad" : p.inside ? "ok" : "warn";
   return `<span class="badge ${cls}">${statusText(p)}</span>`;
 }
-function actionLabel(x) { return x === "in" ? t("a_in") : x === "out" ? t("a_out") : x === "rejected_in" ? t("a_rin") : t("a_rout"); }
+function actionLabel(x) {
+  return t({ in: "a_in", out: "a_out", pause: "a_pause", resume: "a_resume",
+    rejected_in: "a_rin", rejected_out: "a_rout", rejected_pause: "a_rpause", rejected_resume: "a_rresume" }[x] || "a_rout");
+}
 
 function records() {
   const pane = $("#pane"), today = isoDay(Date.now());
@@ -650,13 +721,13 @@ function records() {
     let ps;
     try { ps = await DB.punches(from, to); } catch (e) { res.innerHTML = alertBox("err", esc(e.message)); return; }
     if (recE) ps = ps.filter(p => p.emp === recE);
-    lastRows = ps;
+    lastRows = ps; lastNow = to > Date.now() ? Date.now() : null;
     const shared = sharedPhones(ps);
-    const hrs = calcHours(ps, to > Date.now() ? Date.now() : null);
+    const hrs = calcHours(ps, lastNow);
     const emps = recE ? [recE] : S.employees;
-    res.innerHTML = `${sharedAlert(shared)}<h3>${t("hours")}</h3><div class="scroll"><table class="tbl"><thead><tr><th>${t("employee")}</th><th>${t("hours")}</th><th>${t("shifts")}</th><th>${t("loc_flags")}</th></tr></thead><tbody>
+    res.innerHTML = `${sharedAlert(shared)}<h3>${t("hours")}</h3><div class="scroll"><table class="tbl"><thead><tr><th>${t("employee")}</th><th>${t("worked")}</th><th>${t("pause_col")}</th><th>${t("shifts")}</th><th>${t("loc_flags")}</th></tr></thead><tbody>
       ${emps.map(e => { const h = hrs[e]; const f = ps.filter(p => p.emp === e && !p.inside).length;
-        return `<tr><td><b class="ltr">${esc(e)}</b></td><td>${fmtH(h?.ms || 0)}${h?.open ? ` <span class="badge warn">${to > Date.now() ? t("still_in") : t("no_out")}</span>` : ""}</td><td>${h?.shifts || 0}</td><td>${f ? `<span class="badge warn">${f}</span>` : "–"}</td></tr>`; }).join("")}
+        return `<tr><td><b class="ltr">${esc(e)}</b></td><td><b>${fmtH(h?.ms || 0)}</b>${h?.open ? ` <span class="badge warn">${t("still_in")}</span>` : ""}${h?.noOut ? ` <span class="badge warn">${t("no_out")}</span>` : ""}</td><td>${h?.pause ? fmtH(h.pause) : "–"}</td><td>${h?.shifts || 0}</td><td>${f ? `<span class="badge warn">${f}</span>` : "–"}</td></tr>`; }).join("")}
       </tbody></table></div>
       <h3>${t("all_entries", { n: ps.length })}</h3>
       ${ps.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>${t("date")}</th><th>${t("time")}</th><th>${t("employee")}</th><th>${t("action")}</th><th>${t("coords")}</th><th>${t("distance")}</th><th>${t("accuracy")}</th><th>${t("phone")}</th><th>${t("status")}</th><th>${t("map")}</th></tr></thead><tbody>
@@ -664,16 +735,68 @@ function records() {
       </tbody></table></div>` : `<p class="sub">${t("no_entries")}</p>`}`;
   };
   $("#ld").onclick = load;
-  $("#csv").onclick = () => {
-    if (!lastRows.length) return;
-    const head = [t("date"), t("time"), t("employee"), t("action"), t("status"), t("distance") + " (m)", t("accuracy") + " (m)", t("latitude"), t("longitude"), t("phone")];
-    const rows = lastRows.map(p => [fmtD(p.t), fmtT(p.t), p.emp, actionLabel(p.type), statusText(p), p.dist, p.acc, p.lat, p.lng, p.deviceId || ""]);
-    const csv = [head, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
-    a.download = `timeclock_${recF}_${recT}.csv`; a.click();
-  };
+  $("#csv").onclick = exportExcel;
   load();
+}
+
+/* Excel export: Summary (per employee, with formulas) + Shifts (one row per shift) + Entries (raw log) */
+let lastNow = null;
+function exportExcel() {
+  if (typeof XLSX === "undefined") { alert(t("xl_fail")); return; }
+  if (!lastRows.length) { alert(t("xl_none")); return; }
+  const H = ms => Math.round(ms / 36000) / 100; // ms → decimal hours (2 dp)
+  const shifts = buildShifts(lastRows, lastNow);
+  const emps = recE ? [recE] : [...new Set([...S.employees, ...shifts.map(s => s.emp)])];
+  const num = (v, f, z) => ({ t: "n", v, ...(f ? { f } : {}), z: z || "0.00" });
+
+  // --- Shifts sheet (row 1 = header) ---
+  const shAoa = [[t("date"), t("employee"), t("first_in"), t("last_out_col"), t("pauses"), t("gross"), t("pause_h"), t("net_h"), t("note")]];
+  shifts.forEach(s => {
+    const sameDay = fmtD(s.start) === fmtD(s.end);
+    shAoa.push([fmtD(s.start), s.emp, fmtT(s.start), (sameDay ? "" : fmtD(s.end) + " ") + fmtT(s.end), s.pauses, H(s.gross), H(s.pause), 0,
+      s.open ? t("open_shift") : s.noOut ? t("no_out_note") : ""]);
+  });
+  const wsS = XLSX.utils.aoa_to_sheet(shAoa);
+  for (let r = 2; r <= shAoa.length; r++) {
+    const row = shAoa[r - 1];
+    wsS["F" + r] = num(row[5]); wsS["G" + r] = num(row[6]);
+    wsS["H" + r] = num(Math.round((row[5] - row[6]) * 100) / 100, `F${r}-G${r}`);
+  }
+  wsS["!cols"] = [12, 14, 10, 16, 8, 12, 12, 16, 34].map(w => ({ wch: w }));
+
+  // --- Summary sheet (title in row 1, header in row 3) ---
+  const title = `${S.shopName} · ${fmtD(new Date(recF + "T00:00").getTime())} – ${fmtD(new Date(recT + "T00:00").getTime())}`;
+  const sumAoa = [[title], [], [t("employee"), t("shifts"), t("gross"), t("pause_h"), t("net_h"), t("net_h") + " (h:mm)"]];
+  const first = 4;
+  emps.forEach(e => sumAoa.push([e, 0, 0, 0, 0, 0]));
+  const last = first + emps.length - 1;
+  sumAoa.push([t("total"), 0, 0, 0, 0, 0]);
+  const wsT = XLSX.utils.aoa_to_sheet(sumAoa);
+  emps.forEach((e, i) => {
+    const r = first + i, mine = shifts.filter(s => s.emp === e);
+    const g = H(mine.reduce((a, s) => a + s.gross, 0)), p = H(mine.reduce((a, s) => a + s.pause, 0));
+    wsT["B" + r] = num(mine.length, `COUNTIF(Shifts!B:B,A${r})`, "0");
+    wsT["C" + r] = num(g, `SUMIFS(Shifts!F:F,Shifts!B:B,A${r})`);
+    wsT["D" + r] = num(p, `SUMIFS(Shifts!G:G,Shifts!B:B,A${r})`);
+    wsT["E" + r] = num(Math.round((g - p) * 100) / 100, `C${r}-D${r}`);
+    wsT["F" + r] = num((g - p) / 24, `E${r}/24`, "[h]:mm");
+  });
+  const tr = last + 1, col = c => sumAoa.slice(first - 1, last).reduce((a, row, i) => a + (wsT[c + (first + i)]?.v || 0), 0);
+  ["B", "C", "D", "E"].forEach(c => wsT[c + tr] = num(Math.round(col(c) * 100) / 100, emps.length ? `SUM(${c}${first}:${c}${last})` : null, c === "B" ? "0" : "0.00"));
+  wsT["F" + tr] = num(col("E") / 24, `E${tr}/24`, "[h]:mm");
+  wsT["!cols"] = [18, 10, 14, 14, 18, 16].map(w => ({ wch: w }));
+
+  // --- Entries sheet (raw log) ---
+  const enAoa = [[t("date"), t("time"), t("employee"), t("action"), t("status"), t("distance") + " (m)", t("accuracy") + " (m)", t("latitude"), t("longitude"), t("phone")],
+    ...lastRows.map(p => [fmtD(p.t), fmtT(p.t), p.emp, actionLabel(p.type), statusText(p), p.dist, p.acc, p.lat, p.lng, p.deviceId || ""])];
+  const wsE = XLSX.utils.aoa_to_sheet(enAoa);
+  wsE["!cols"] = [12, 8, 14, 22, 26, 12, 14, 12, 12, 14].map(w => ({ wch: w }));
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsT, "Summary");
+  XLSX.utils.book_append_sheet(wb, wsS, "Shifts");
+  XLSX.utils.book_append_sheet(wb, wsE, "Entries");
+  XLSX.writeFile(wb, `timeclock_${SHOP.id}_${recF}_${recT}.xlsx`);
 }
 
 function settingsPane() {
