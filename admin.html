@@ -291,7 +291,7 @@ en: {
   st_pause:"● PAUSE", on_pause_now:"on pause now", a_pause:"Pause start", a_resume:"Pause end", a_rpause:"Pause start (blocked)", a_rresume:"Pause end (blocked)",
   worked:"Worked (minus pause)", pause_col:"Pause", gross:"Gross hours", pause_h:"Pause hours", net_h:"Net hours (worked)", pauses:"Pauses",
   first_in:"Clock in", last_out_col:"Clock out", note:"Note", total:"TOTAL", open_shift:"still clocked in (counted until now)", no_out_note:"no clock-out (counted until last entry)",
-  c_title:"Clear old records", c_note:"Deletes the clock-in, clock-out and pause records of <b>{shop}</b> only. Employees, phones, location and PINs stay. Check how long you must keep working time records before deleting.", c_upto:"Clear all records up to and including", c_step1:"1. Download Excel backup", c_step2:"2. Delete {n} records permanently", c_ready:"Backup downloaded: {n} records up to {d}. <b>Open the file and check it.</b> Then enter the admin PIN to delete. This cannot be undone.", c_none:"No records to clear up to this date.", c_date:"Choose a date before today.", c_working:"Deleting… {a} / {n}", c_done:"{n} records deleted.", c_fail:"Not everything was deleted ({a} of {n}). Run it again. ", c_perm:"The database does not allow deleting. The Firestore rules must be changed first.",
+  c_title:"Clear records", c_this:"This month", c_last:"Last month", c_all:"Everything", c_note:"Deletes the clock-in, clock-out and pause records of <b>{shop}</b> only. Employees, phones, location and PINs stay. Check how long you must keep working time records before deleting.", c_step1:"1. Download Excel backup", c_step2:"2. Delete {n} records permanently", c_ready:"Backup downloaded: {n} records, {d}. <b>Open the file and check it.</b> Then enter the admin PIN to delete. This cannot be undone.", c_none:"No records to clear in this period.", c_date:"Choose a valid period: From must not be after To, and To must not be in the future.", c_working:"Deleting… {a} / {n}", c_done:"{n} records deleted.", c_fail:"Not everything was deleted ({a} of {n}). Run it again. ", c_perm:"The database does not allow deleting. The Firestore rules must be changed first.",
   x_in:"Time in", x_out:"Time out", x_worked:"Worked", x_nextday:"clocked out next day", x_check:"To check", x_long:"CHECK: probably forgot to clock out. Recorded clock-out: {t}. Type the real time out.", x_noout:"CHECK: no clock-out. Type the real time out.", x_open:"still clocked in",
   xl_none:"Nothing to export — press Show first.", xl_fail:"Excel library could not load. Check your internet connection."
 },
@@ -341,7 +341,7 @@ de: {
   st_pause:"● PAUSE", on_pause_now:"jetzt in Pause", a_pause:"Pause Beginn", a_resume:"Pause Ende", a_rpause:"Pause Beginn (blockiert)", a_rresume:"Pause Ende (blockiert)",
   worked:"Gearbeitet (ohne Pause)", pause_col:"Pause", gross:"Brutto-Stunden", pause_h:"Pausen-Stunden", net_h:"Netto-Stunden (gearbeitet)", pauses:"Pausen",
   first_in:"Einstempeln", last_out_col:"Ausstempeln", note:"Hinweis", total:"GESAMT", open_shift:"noch eingestempelt (bis jetzt gezählt)", no_out_note:"kein Ausstempeln (bis letzten Eintrag gezählt)",
-  c_title:"Alte Einträge löschen", c_note:"Löscht nur die Ein-, Ausstempel- und Pausen-Einträge von <b>{shop}</b>. Mitarbeiter, Handys, Standort und PINs bleiben erhalten. Vor dem Löschen die Aufbewahrungsfristen für Arbeitszeitnachweise prüfen.", c_upto:"Alle Einträge löschen bis einschließlich", c_step1:"1. Excel-Sicherung herunterladen", c_step2:"2. {n} Einträge endgültig löschen", c_ready:"Sicherung heruntergeladen: {n} Einträge bis {d}. <b>Datei öffnen und prüfen.</b> Danach Admin-PIN eingeben, um zu löschen. Das kann nicht rückgängig gemacht werden.", c_none:"Keine Einträge bis zu diesem Datum.", c_date:"Bitte ein Datum vor heute wählen.", c_working:"Wird gelöscht… {a} / {n}", c_done:"{n} Einträge gelöscht.", c_fail:"Es wurde nicht alles gelöscht ({a} von {n}). Bitte erneut ausführen. ", c_perm:"Die Datenbank erlaubt kein Löschen. Zuerst müssen die Firestore-Regeln geändert werden.",
+  c_title:"Einträge löschen", c_this:"Dieser Monat", c_last:"Letzter Monat", c_all:"Alles", c_note:"Löscht nur die Ein-, Ausstempel- und Pausen-Einträge von <b>{shop}</b>. Mitarbeiter, Handys, Standort und PINs bleiben erhalten. Vor dem Löschen die Aufbewahrungsfristen für Arbeitszeitnachweise prüfen.", c_step1:"1. Excel-Sicherung herunterladen", c_step2:"2. {n} Einträge endgültig löschen", c_ready:"Sicherung heruntergeladen: {n} Einträge, {d}. <b>Datei öffnen und prüfen.</b> Danach Admin-PIN eingeben, um zu löschen. Das kann nicht rückgängig gemacht werden.", c_none:"Keine Einträge in diesem Zeitraum.", c_date:"Bitte einen gültigen Zeitraum wählen: „Von“ nicht nach „Bis“ und „Bis“ nicht in der Zukunft.", c_working:"Wird gelöscht… {a} / {n}", c_done:"{n} Einträge gelöscht.", c_fail:"Es wurde nicht alles gelöscht ({a} von {n}). Bitte erneut ausführen. ", c_perm:"Die Datenbank erlaubt kein Löschen. Zuerst müssen die Firestore-Regeln geändert werden.",
   x_in:"Beginn", x_out:"Ende", x_worked:"Gearbeitet", x_nextday:"am nächsten Tag ausgestempelt", x_check:"Zu prüfen", x_long:"PRÜFEN: Ausstempeln vermutlich vergessen. Erfasstes Ausstempeln: {t}. Richtiges Ende eintragen.", x_noout:"PRÜFEN: kein Ausstempeln. Richtiges Ende eintragen.", x_open:"noch eingestempelt",
   xl_none:"Nichts zu exportieren – zuerst „Anzeigen“ drücken.", xl_fail:"Excel-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen."
 },
@@ -391,7 +391,7 @@ ar: {
   st_pause:"● استراحة", on_pause_now:"في استراحة الآن", a_pause:"بدء استراحة", a_resume:"نهاية استراحة", a_rpause:"بدء استراحة (مرفوض)", a_rresume:"نهاية استراحة (مرفوض)",
   worked:"ساعات العمل (بدون الاستراحة)", pause_col:"الاستراحة", gross:"إجمالي الساعات", pause_h:"ساعات الاستراحة", net_h:"صافي ساعات العمل", pauses:"عدد الاستراحات",
   first_in:"بدء الدوام", last_out_col:"إنهاء الدوام", note:"ملاحظة", total:"المجموع", open_shift:"ما زال في الدوام (محسوب حتى الآن)", no_out_note:"بدون إنهاء دوام (محسوب حتى آخر تسجيل)",
-  c_title:"حذف السجلات القديمة", c_note:"يحذف سجلات الدوام والاستراحة الخاصة بـ <b>{shop}</b> فقط. يبقى الموظفون والهواتف والموقع والرموز. تحقّق من مدة الاحتفاظ القانونية بسجلات الدوام قبل الحذف.", c_upto:"حذف كل السجلات حتى نهاية يوم", c_step1:"1. تنزيل نسخة Excel احتياطية", c_step2:"2. حذف {n} سجل نهائياً", c_ready:"تم تنزيل النسخة: {n} سجل حتى {d}. <b>افتح الملف وتأكد منه.</b> ثم أدخل رمز المسؤول للحذف. لا يمكن التراجع عن ذلك.", c_none:"لا توجد سجلات حتى هذا التاريخ.", c_date:"اختر تاريخاً قبل اليوم.", c_working:"جارٍ الحذف… {a} / {n}", c_done:"تم حذف {n} سجل.", c_fail:"لم يُحذف كل شيء ({a} من {n}). أعد المحاولة. ", c_perm:"قاعدة البيانات لا تسمح بالحذف. يجب تعديل قواعد Firestore أولاً.",
+  c_title:"حذف السجلات", c_this:"هذا الشهر", c_last:"الشهر الماضي", c_all:"الكل", c_note:"يحذف سجلات الدوام والاستراحة الخاصة بـ <b>{shop}</b> فقط. يبقى الموظفون والهواتف والموقع والرموز. تحقّق من مدة الاحتفاظ القانونية بسجلات الدوام قبل الحذف.", c_step1:"1. تنزيل نسخة Excel احتياطية", c_step2:"2. حذف {n} سجل نهائياً", c_ready:"تم تنزيل النسخة: {n} سجل، {d}. <b>افتح الملف وتأكد منه.</b> ثم أدخل رمز المسؤول للحذف. لا يمكن التراجع عن ذلك.", c_none:"لا توجد سجلات في هذه الفترة.", c_date:"اختر فترة صحيحة: تاريخ البداية قبل النهاية، والنهاية ليست في المستقبل.", c_working:"جارٍ الحذف… {a} / {n}", c_done:"تم حذف {n} سجل.", c_fail:"لم يُحذف كل شيء ({a} من {n}). أعد المحاولة. ", c_perm:"قاعدة البيانات لا تسمح بالحذف. يجب تعديل قواعد Firestore أولاً.",
   x_in:"وقت الدخول", x_out:"وقت الخروج", x_worked:"ساعات العمل", x_nextday:"الخروج في اليوم التالي", x_check:"للمراجعة", x_long:"للمراجعة: على الأغلب نسي تسجيل الخروج. الخروج المسجّل: {t}. اكتب وقت الخروج الصحيح.", x_noout:"للمراجعة: لا يوجد تسجيل خروج. اكتب وقت الخروج الصحيح.", x_open:"ما زال في الدوام",
   xl_none:"لا يوجد ما يُصدَّر — اضغط عرض أولاً.", xl_fail:"تعذّر تحميل مكتبة Excel. تحقّق من اتصال الإنترنت."
 }};
@@ -870,7 +870,8 @@ function settingsPane() {
     <button id="sv" class="big in">${t("save_settings")}</button><div id="msg"></div>
     <section style="margin-top:28px;border-color:var(--red)"><h3>${t("c_title")}</h3>
       <p class="sub small" style="margin:0">${t("c_note", { shop: esc(SHOP.name) })}</p>
-      <label>${t("c_upto")}<input type="date" id="cd" max="${isoDay(dayStart(Date.now()) - 1)}"></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${["this", "last", "all"].map(k => `<button type="button" class="ghost" data-q="${k}">${t("c_" + k)}</button>`).join("")}</div>
+      <div class="row"><label>${t("from")}<input type="date" id="cf" max="${isoDay(Date.now())}"></label><label>${t("to")}<input type="date" id="cd" max="${isoDay(Date.now())}"></label></div>
       <div><button id="cb" class="btn">${t("c_step1")}</button></div><div id="cm"></div></section>
   </div>`;
 
@@ -892,7 +893,13 @@ function settingsPane() {
   };
   renderDevs();
 
-  $("#cd").onchange = () => { $("#cm").innerHTML = ""; };
+  $("#cf").onchange = $("#cd").onchange = () => { $("#cm").innerHTML = ""; };
+  pane.querySelectorAll("[data-q]").forEach(b => b.onclick = () => {
+    const n = new Date(), y = n.getFullYear(), mo = n.getMonth(), k = b.dataset.q;
+    $("#cf").value = k === "all" ? "2020-01-01" : isoDay(new Date(y, k === "last" ? mo - 1 : mo, 1).getTime());
+    $("#cd").value = isoDay(k === "last" ? new Date(y, mo, 0).getTime() : n.getTime());
+    $("#cm").innerHTML = "";
+  });
   $("#cb").onclick = clearRecords;
 
   $("#here").onclick = async () => {
@@ -922,25 +929,26 @@ function settingsPane() {
 
 /* ---------------- CLEAR OLD RECORDS ----------------
    Step 1 downloads a backup, step 2 (admin PIN) deletes exactly the records in that backup.
-   Shifts are never cut in half: a night shift that began before the date goes completely,
+   A shift belongs to the day it started and is never cut in half (night shifts go or stay completely),
    and the shift of anyone who is clocked in right now is kept. */
 async function clearRecords() {
-  const cm = $("#cm"), cb = $("#cb"), day = $("#cd").value;
+  const cm = $("#cm"), cb = $("#cb"), day = $("#cd").value, day0 = $("#cf").value;
+  const from = day0 ? new Date(day0 + "T00:00").getTime() : NaN;
   const to = day ? nextDay(new Date(day + "T00:00").getTime()) : NaN;
-  if (!(to <= dayStart(Date.now()))) { cm.innerHTML = alertBox("err", t("c_date")); return; }
+  if (!(from < to && to <= nextDay(dayStart(Date.now())))) { cm.innerHTML = alertBox("err", t("c_date")); return; }
   cb.disabled = true; cm.innerHTML = `<div class="spinner"></div>`;
   let del = [];
   try {
     const [st, all] = await Promise.all([DB.allStatus(), DB.punches(0, Date.now() + 1)]);
-    const open = {}; // employee → is a shift from before the date still running at this entry?
+    const del0 = {}; // employee → does the shift we are inside of get deleted?
     del = all.sort((a, b) => a.t - b.t).filter(p => {
-      const s = st[p.emp];
+      const s = st[p.emp], inRange = p.t >= from && p.t < to;
       if (s && (s.state === "in" || s.state === "pause") && p.t >= (s.start || s.t)) return false;
-      const old = p.t < to;
-      if (!old && (p.type === "in" || !open[p.emp])) { open[p.emp] = false; return false; }
-      if (p.type === "in") open[p.emp] = true;
-      if (p.type === "out") open[p.emp] = false;
-      return true;
+      if (p.type.startsWith("rejected")) return inRange;
+      if (p.type === "in") return del0[p.emp] = inRange;
+      const r = del0[p.emp] ?? inRange;
+      if (p.type === "out") delete del0[p.emp];
+      return r;
     });
   } catch (e) { cb.disabled = false; cm.innerHTML = alertBox("err", t("load_fail") + esc(e.message)); return; }
   cb.disabled = false;
@@ -949,14 +957,14 @@ async function clearRecords() {
   const keep = [recF, recT, recE, lastRows, lastAll, lastTo, lastNow];
   let saved = false;
   try {
-    recF = isoDay(del[0].t); recT = day; recE = ""; lastRows = lastAll = del; lastTo = to; lastNow = null;
+    recF = isoDay(Math.max(from, del[0].t)); recT = day; recE = ""; lastRows = lastAll = del; lastTo = to; lastNow = null;
     saved = exportExcel() === true;
   } catch (e) { cm.innerHTML = alertBox("err", esc(e.message)); }
   [recF, recT, recE, lastRows, lastAll, lastTo, lastNow] = keep;
   if (!saved) { if (!cm.querySelector(".alert")) cm.innerHTML = alertBox("err", t("xl_fail")); return; }
 
   const n = del.length, ids = del.map(p => p.id);
-  cm.innerHTML = `${alertBox("warn", t("c_ready", { n, d: ltr(fmtD(to - 1)) }))}
+  cm.innerHTML = `${alertBox("warn", t("c_ready", { n, d: ltr(fmtD(Math.max(from, del[0].t)) + " – " + fmtD(to - 1)) }))}
     <input id="cp" class="pin" dir="ltr" type="password" inputmode="numeric" autocomplete="off" placeholder="${t("admin_pin")}" style="margin:10px 0">
     <button id="cx" class="big out">${t("c_step2", { n })}</button><div id="ce" style="margin-top:10px"></div>`;
   $("#cx").onclick = async () => {
@@ -966,7 +974,7 @@ async function clearRecords() {
     let hash;
     try { hash = (await DB.getSettings()).adminHash; } catch { cx.disabled = false; ce.innerHTML = alertBox("err", t("no_conn")); return; }
     if (await sha("admin:" + $("#cp").value.trim()) !== hash) { failAttempt(); cx.disabled = false; ce.innerHTML = alertBox("err", t("wrong_pin")); return; }
-    clearFails(); cb.disabled = true; $("#cd").disabled = true;
+    clearFails(); cb.disabled = true; $("#cd").disabled = $("#cf").disabled = true;
     let a = 0;
     ce.innerHTML = alertBox("warn", t("c_working", { a, n }));
     try {
@@ -976,7 +984,7 @@ async function clearRecords() {
     } catch (e) {
       cm.innerHTML = alertBox("err", e.code === "permission-denied" ? t("c_perm") : t("c_fail", { a, n }) + esc(e.message));
     }
-    cb.disabled = false; $("#cd").disabled = false;
+    cb.disabled = false; $("#cd").disabled = $("#cf").disabled = false;
   };
 }
 
