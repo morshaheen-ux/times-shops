@@ -114,7 +114,7 @@ footer a{color:var(--mute);font-size:13px}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script>
 /* =========================================================
    1) PASTE YOUR FIREBASE CONFIG HERE
@@ -281,6 +281,7 @@ en: {
   st_pause:"● PAUSE", on_pause_now:"on pause now", a_pause:"Pause start", a_resume:"Pause end", a_rpause:"Pause start (blocked)", a_rresume:"Pause end (blocked)",
   worked:"Worked (minus pause)", pause_col:"Pause", gross:"Gross hours", pause_h:"Pause hours", net_h:"Net hours (worked)", pauses:"Pauses",
   first_in:"Clock in", last_out_col:"Clock out", note:"Note", total:"TOTAL", open_shift:"still clocked in (counted until now)", no_out_note:"no clock-out (counted until last entry)",
+  x_in:"Time in", x_out:"Time out", x_worked:"Worked", x_nextday:"clocked out next day", x_check:"To check", x_long:"CHECK: probably forgot to clock out. Recorded clock-out: {t}. Type the real time out.", x_noout:"CHECK: no clock-out. Type the real time out.", x_open:"still clocked in",
   xl_none:"Nothing to export — press Show first.", xl_fail:"Excel library could not load. Check your internet connection."
 },
 de: {
@@ -329,6 +330,7 @@ de: {
   st_pause:"● PAUSE", on_pause_now:"jetzt in Pause", a_pause:"Pause Beginn", a_resume:"Pause Ende", a_rpause:"Pause Beginn (blockiert)", a_rresume:"Pause Ende (blockiert)",
   worked:"Gearbeitet (ohne Pause)", pause_col:"Pause", gross:"Brutto-Stunden", pause_h:"Pausen-Stunden", net_h:"Netto-Stunden (gearbeitet)", pauses:"Pausen",
   first_in:"Einstempeln", last_out_col:"Ausstempeln", note:"Hinweis", total:"GESAMT", open_shift:"noch eingestempelt (bis jetzt gezählt)", no_out_note:"kein Ausstempeln (bis letzten Eintrag gezählt)",
+  x_in:"Beginn", x_out:"Ende", x_worked:"Gearbeitet", x_nextday:"am nächsten Tag ausgestempelt", x_check:"Zu prüfen", x_long:"PRÜFEN: Ausstempeln vermutlich vergessen. Erfasstes Ausstempeln: {t}. Richtiges Ende eintragen.", x_noout:"PRÜFEN: kein Ausstempeln. Richtiges Ende eintragen.", x_open:"noch eingestempelt",
   xl_none:"Nichts zu exportieren – zuerst „Anzeigen“ drücken.", xl_fail:"Excel-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen."
 },
 ar: {
@@ -377,6 +379,7 @@ ar: {
   st_pause:"● استراحة", on_pause_now:"في استراحة الآن", a_pause:"بدء استراحة", a_resume:"نهاية استراحة", a_rpause:"بدء استراحة (مرفوض)", a_rresume:"نهاية استراحة (مرفوض)",
   worked:"ساعات العمل (بدون الاستراحة)", pause_col:"الاستراحة", gross:"إجمالي الساعات", pause_h:"ساعات الاستراحة", net_h:"صافي ساعات العمل", pauses:"عدد الاستراحات",
   first_in:"بدء الدوام", last_out_col:"إنهاء الدوام", note:"ملاحظة", total:"المجموع", open_shift:"ما زال في الدوام (محسوب حتى الآن)", no_out_note:"بدون إنهاء دوام (محسوب حتى آخر تسجيل)",
+  x_in:"وقت الدخول", x_out:"وقت الخروج", x_worked:"ساعات العمل", x_nextday:"الخروج في اليوم التالي", x_check:"للمراجعة", x_long:"للمراجعة: على الأغلب نسي تسجيل الخروج. الخروج المسجّل: {t}. اكتب وقت الخروج الصحيح.", x_noout:"للمراجعة: لا يوجد تسجيل خروج. اكتب وقت الخروج الصحيح.", x_open:"ما زال في الدوام",
   xl_none:"لا يوجد ما يُصدَّر — اضغط عرض أولاً.", xl_fail:"تعذّر تحميل مكتبة Excel. تحقّق من اتصال الإنترنت."
 }};
 const LANGS = { en: "EN", de: "DE", ar: "عربي" };
@@ -477,9 +480,9 @@ function buildShifts(ps, now) {
   shifts.forEach(s => { s.gross = Math.max(0, s.end - s.start); s.net = Math.max(0, s.gross - s.pause); });
   return shifts;
 }
-function calcHours(ps, now) {
+function calcHours(ps, now, until) {
   const r = {};
-  buildShifts(ps, now).forEach(s => {
+  buildShifts(ps, now).filter(s => !until || s.start < until).forEach(s => {
     const x = r[s.emp] = r[s.emp] || { ms: 0, gross: 0, pause: 0, open: false, noOut: false, shifts: 0 };
     x.ms += s.net; x.gross += s.gross; x.pause += s.pause; x.shifts++;
     if (s.open) x.open = true; if (s.noOut) x.noOut = true;
@@ -718,12 +721,14 @@ function records() {
     recF = $("#f").value; recT = $("#tt").value; recE = $("#fe").value;
     const from = new Date(recF + "T00:00").getTime(), to = nextDay(new Date(recT + "T00:00").getTime());
     const res = $("#res"); res.innerHTML = `<div class="spinner"></div>`;
-    let ps;
-    try { ps = await DB.punches(from, to); } catch (e) { res.innerHTML = alertBox("err", esc(e.message)); return; }
-    if (recE) ps = ps.filter(p => p.emp === recE);
-    lastRows = ps; lastNow = to > Date.now() ? Date.now() : null;
+    // read one extra day so a night shift starting on the last day keeps its clock-out
+    let all, ps; const toX = nextDay(to);
+    try { all = await DB.punches(from, toX); } catch (e) { res.innerHTML = alertBox("err", esc(e.message)); return; }
+    if (recE) all = all.filter(p => p.emp === recE);
+    ps = all.filter(p => p.t < to);
+    lastRows = ps; lastAll = all; lastTo = to; lastNow = toX > Date.now() ? Date.now() : null;
     const shared = sharedPhones(ps);
-    const hrs = calcHours(ps, lastNow);
+    const hrs = calcHours(all, lastNow, to);
     const emps = recE ? [recE] : S.employees;
     res.innerHTML = `${sharedAlert(shared)}<h3>${t("hours")}</h3><div class="scroll"><table class="tbl"><thead><tr><th>${t("employee")}</th><th>${t("worked")}</th><th>${t("pause_col")}</th><th>${t("shifts")}</th><th>${t("loc_flags")}</th></tr></thead><tbody>
       ${emps.map(e => { const h = hrs[e]; const f = ps.filter(p => p.emp === e && !p.inside).length;
@@ -739,52 +744,83 @@ function records() {
   load();
 }
 
-/* Excel export: Summary (per employee, with formulas) + Shifts (one row per shift) + Entries (raw log) */
-let lastNow = null;
+/* Excel export:
+   Hours   = one row per employee and day: time in, time out, pause, worked (+ total per employee)
+   Summary = one row per employee
+   Entries = raw log
+   A shift belongs to the day it started. If the clock-out is missing or came more than
+   MAX_SHIFT_H hours later (forgotten), "Time out" stays empty and is marked: type the real time
+   in Excel and the hours and totals calculate themselves. */
+const MAX_SHIFT_H = 16;
+let lastNow = null, lastAll = [], lastTo = 0;
 function exportExcel() {
   if (typeof XLSX === "undefined") { alert(t("xl_fail")); return; }
   if (!lastRows.length) { alert(t("xl_none")); return; }
-  const H = ms => Math.round(ms / 36000) / 100; // ms → decimal hours (2 dp)
-  const shifts = buildShifts(lastRows, lastNow);
+  const shifts = buildShifts(lastAll, lastNow).filter(s => s.start < lastTo);
   const emps = recE ? [recE] : [...new Set([...S.employees, ...shifts.map(s => s.emp)])];
-  const num = (v, f, z) => ({ t: "n", v, ...(f ? { f } : {}), z: z || "0.00" });
-
-  // --- Shifts sheet (row 1 = header) ---
-  const shAoa = [[t("date"), t("employee"), t("first_in"), t("last_out_col"), t("pauses"), t("gross"), t("pause_h"), t("net_h"), t("note")]];
-  shifts.forEach(s => {
-    const sameDay = fmtD(s.start) === fmtD(s.end);
-    shAoa.push([fmtD(s.start), s.emp, fmtT(s.start), (sameDay ? "" : fmtD(s.end) + " ") + fmtT(s.end), s.pauses, H(s.gross), H(s.pause), 0,
-      s.open ? t("open_shift") : s.noOut ? t("no_out_note") : ""]);
-  });
-  const wsS = XLSX.utils.aoa_to_sheet(shAoa);
-  for (let r = 2; r <= shAoa.length; r++) {
-    const row = shAoa[r - 1];
-    wsS["F" + r] = num(row[5]); wsS["G" + r] = num(row[6]);
-    wsS["H" + r] = num(Math.round((row[5] - row[6]) * 100) / 100, `F${r}-G${r}`);
-  }
-  wsS["!cols"] = [12, 14, 10, 16, 8, 12, 12, 16, 34].map(w => ({ wch: w }));
-
-  // --- Summary sheet (title in row 1, header in row 3) ---
+  const mins = x => { const d = new Date(x); return d.getHours() * 60 + d.getMinutes(); };
+  const serial = x => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000 + 25569; };
+  const line = { style: "thin", color: { rgb: "D9DCE1" } }, border = { top: line, bottom: line, left: line, right: line };
+  const fill = rgb => ({ patternType: "solid", fgColor: { rgb } });
+  const ST = {
+    title: { font: { bold: true, sz: 14 } },
+    head: { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: fill("1F2937"), border, alignment: { horizontal: "center", vertical: "center" } },
+    cell: { border, alignment: { horizontal: "center" } }, text: { border },
+    warn: { border, fill: fill("FFE8B3"), alignment: { horizontal: "center" } }, warnText: { border, fill: fill("FFE8B3") },
+    tot: { border, font: { bold: true }, fill: fill("E5E7EB"), alignment: { horizontal: "center" } }, totText: { border, font: { bold: true }, fill: fill("E5E7EB") }
+  };
+  const T = (v, s) => ({ t: "s", v: String(v), s });
+  const N = (v, z, s, f) => ({ t: "n", v, z, s, ...(f ? { f } : {}) });
+  const toSheet = (rows, cols) => {
+    const ws = {}; let w = 0;
+    rows.forEach((r, i) => r.forEach((c, j) => { if (c) ws[XLSX.utils.encode_cell({ r: i, c: j })] = c; w = Math.max(w, j); }));
+    ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: w } });
+    ws["!cols"] = cols.map(x => ({ wch: x }));
+    return ws;
+  };
   const title = `${S.shopName} · ${fmtD(new Date(recF + "T00:00").getTime())} – ${fmtD(new Date(recT + "T00:00").getTime())}`;
-  const sumAoa = [[title], [], [t("employee"), t("shifts"), t("gross"), t("pause_h"), t("net_h"), t("net_h") + " (h:mm)"]];
-  const first = 4;
-  emps.forEach(e => sumAoa.push([e, 0, 0, 0, 0, 0]));
-  const last = first + emps.length - 1;
-  sumAoa.push([t("total"), 0, 0, 0, 0, 0]);
-  const wsT = XLSX.utils.aoa_to_sheet(sumAoa);
-  emps.forEach((e, i) => {
-    const r = first + i, mine = shifts.filter(s => s.emp === e);
-    const g = H(mine.reduce((a, s) => a + s.gross, 0)), p = H(mine.reduce((a, s) => a + s.pause, 0));
-    wsT["B" + r] = num(mine.length, `COUNTIF(Shifts!B:B,A${r})`, "0");
-    wsT["C" + r] = num(g, `SUMIFS(Shifts!F:F,Shifts!B:B,A${r})`);
-    wsT["D" + r] = num(p, `SUMIFS(Shifts!G:G,Shifts!B:B,A${r})`);
-    wsT["E" + r] = num(Math.round((g - p) * 100) / 100, `C${r}-D${r}`);
-    wsT["F" + r] = num((g - p) / 24, `E${r}/24`, "[h]:mm");
+  const HM = "hh:mm", DUR = "[h]:mm", DAY = "dd.mm.yyyy";
+
+  // --- Hours sheet: A employee, B date, C time in, D time out, E pause, F worked, G note ---
+  const rows = [[T(title, ST.title)], [], [t("employee"), t("date"), t("x_in"), t("x_out"), t("pause_col"), t("x_worked"), t("note")].map(x => T(x, ST.head))];
+  const sum = {};
+  emps.forEach(e => {
+    const mine = shifts.filter(s => s.emp === e), a = sum[e] = { n: mine.length, pause: 0, work: 0, check: 0 };
+    if (!mine.length) return;
+    const r1 = rows.length + 1;
+    mine.forEach(s => {
+      const r = rows.length + 1, long = s.gross > MAX_SHIFT_H * 3600000;
+      const known = !s.open && !s.noOut && !long;
+      const c = known ? ST.cell : ST.warn, i = mins(s.start), o = mins(s.end), pz = Math.round(s.pause / 60000);
+      // 60 / -60 only on the night the clocks change
+      const wall = ((o - i) % 1440 + 1440) % 1440, dst = known ? Math.round((s.gross / 60000 - wall) / 60) * 60 : 0;
+      const work = known ? Math.max(0, wall + dst - pz) : 0;
+      a.pause += pz; a.work += work; if (!known) a.check++;
+      const f = `IF(D${r}="","",MAX(0,MOD(D${r}-C${r},1)${dst ? (dst > 0 ? "+" : "-") + Math.abs(dst) + "/1440" : ""}-E${r}))`;
+      const note = s.open ? t("x_open") : s.noOut ? t("x_noout") : long ? t("x_long", { t: fmtD(s.end) + " " + fmtT(s.end) })
+        : fmtD(s.start) !== fmtD(s.end) ? t("x_nextday") : "";
+      rows.push([T(e, known ? ST.text : ST.warnText), N(serial(s.start), DAY, c), N(i / 1440, HM, c),
+        known ? N(o / 1440, HM, c) : { t: "s", v: "", z: HM, s: c }, N(pz / 1440, DUR, c),
+        known ? N(work / 1440, DUR, c, f) : { t: "s", v: "", z: DUR, s: c, f }, T(note, known ? ST.text : ST.warnText)]);
+    });
+    const r2 = rows.length;
+    rows.push([T(e + " · " + t("total"), ST.totText), T("", ST.tot), T("", ST.tot), T("", ST.tot),
+      N(a.pause / 1440, DUR, ST.tot, `SUM(E${r1}:E${r2})`), N(a.work / 1440, DUR, ST.tot, `SUM(F${r1}:F${r2})`), T("", ST.totText)]);
+    rows.push([]);
   });
-  const tr = last + 1, col = c => sumAoa.slice(first - 1, last).reduce((a, row, i) => a + (wsT[c + (first + i)]?.v || 0), 0);
-  ["B", "C", "D", "E"].forEach(c => wsT[c + tr] = num(Math.round(col(c) * 100) / 100, emps.length ? `SUM(${c}${first}:${c}${last})` : null, c === "B" ? "0" : "0.00"));
-  wsT["F" + tr] = num(col("E") / 24, `E${tr}/24`, "[h]:mm");
-  wsT["!cols"] = [18, 10, 14, 14, 18, 16].map(w => ({ wch: w }));
+  const wsH = toSheet(rows, [20, 13, 11, 11, 10, 12, 88]);
+
+  // --- Summary sheet: follows the Hours sheet ---
+  const sr = [[T(title, ST.title)], [], [t("employee"), t("shifts"), t("pause_col"), t("x_worked"), t("x_check")].map(x => T(x, ST.head))];
+  emps.forEach(e => {
+    const r = sr.length + 1, a = sum[e], w = a.check ? ST.warn : ST.cell;
+    sr.push([T(e, ST.text), N(a.n, "0", ST.cell, `COUNTIF(Hours!A:A,A${r})`), N(a.pause / 1440, DUR, ST.cell, `SUMIFS(Hours!E:E,Hours!A:A,A${r})`),
+      N(a.work / 1440, DUR, ST.cell, `SUMIFS(Hours!F:F,Hours!A:A,A${r})`), N(a.check, "0", w, `COUNTIFS(Hours!A:A,A${r},Hours!D:D,"")`)]);
+  });
+  const all = k => emps.reduce((x, e) => x + sum[e][k], 0), e2 = sr.length;
+  sr.push([T(t("total"), ST.totText), N(all("n"), "0", ST.tot, `SUM(B4:B${e2})`), N(all("pause") / 1440, DUR, ST.tot, `SUM(C4:C${e2})`),
+    N(all("work") / 1440, DUR, ST.tot, `SUM(D4:D${e2})`), N(all("check"), "0", ST.tot, `SUM(E4:E${e2})`)]);
+  const wsT = toSheet(sr, [20, 10, 12, 14, 12]);
 
   // --- Entries sheet (raw log) ---
   const enAoa = [[t("date"), t("time"), t("employee"), t("action"), t("status"), t("distance") + " (m)", t("accuracy") + " (m)", t("latitude"), t("longitude"), t("phone")],
@@ -793,8 +829,8 @@ function exportExcel() {
   wsE["!cols"] = [12, 8, 14, 22, 26, 12, 14, 12, 12, 14].map(w => ({ wch: w }));
 
   const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsH, "Hours");
   XLSX.utils.book_append_sheet(wb, wsT, "Summary");
-  XLSX.utils.book_append_sheet(wb, wsS, "Shifts");
   XLSX.utils.book_append_sheet(wb, wsE, "Entries");
   XLSX.writeFile(wb, `timeclock_${SHOP.id}_${recF}_${recT}.xlsx`);
 }
